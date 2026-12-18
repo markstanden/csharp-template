@@ -1,31 +1,35 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <!-- xunit.v3 3.x requires an executable test project with an app host;
+         setting these explicitly keeps the .NET 10.0.404 SDK image from
+         failing to copy the apphost when Microsoft.NET.Test.Sdk sets the type
+         late. StrykerMtp switches only the runner and drops VSTest packages. -->
+    <OutputType>Exe</OutputType>
+    <UseAppHost>true</UseAppHost>
+    <UseMicrosoftTestingPlatformRunner Condition="'$(StrykerMtp)' == 'true'">true</UseMicrosoftTestingPlatformRunner>
     <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1062</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
     <CollectCoverage>true</CollectCoverage>
     <CoverletOutputFormat>cobertura</CoverletOutputFormat>
-    <CoverletOutput>TestResults/</CoverletOutput>
+    <CoverletOutput>$(MSBuildThisFileDirectory)../../TestResults/</CoverletOutput>
     <IncludeTestAssembly>false</IncludeTestAssembly>
-    <Threshold Condition="'$(BRANCH_COVERAGE_THRESHOLD)' != ''">$(BRANCH_COVERAGE_THRESHOLD)</Threshold>
-    <Threshold Condition="'$(BRANCH_COVERAGE_THRESHOLD)' == ''">100</Threshold>
-    <ThresholdType>branch</ThresholdType>
-    <ThresholdStat>total</ThresholdStat>
-    <Exclude>[xunit*]*,[xunit.runner.visualstudio]*,[NSubstitute*]*,[Castle*]*,[Shouldly*]*,[coverlet*]*,[Microsoft.Testing*]*,[Microsoft.TestPlatform*]*,[Microsoft.NET.Test.Sdk]*,[Microsoft.CodeCoverage]*,[Microsoft.Extensions.*]*</Exclude>
+    <Exclude>[xunit*]*,[xunit.runner.visualstudio]*,[NSubstitute*]*,[Castle*]*,[Shouldly*]*,[coverlet*]*,[Microsoft.Testing*]*,[Microsoft.TestPlatform*]*,[Microsoft.NET.Test.Sdk]*,[Microsoft.CodeCoverage]*,[Microsoft.Extensions.*]*,[FsCheck*]*,[FSharp*]*</Exclude>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="coverlet.msbuild" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="FsCheck" />
+    <PackageReference Include="FsCheck.Xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Condition="'$(StrykerMtp)' != 'true'" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3" />
-    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.runner.visualstudio" Condition="'$(StrykerMtp)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup>

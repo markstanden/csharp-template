@@ -1,5 +1,18 @@
 <!-- xml -->
 <Project>
+    <PropertyGroup>
+        <Deterministic>true</Deterministic>
+    </PropertyGroup>
+
+    <!-- template-placeholder-only:start -->
+    <!-- The uninitialised template's placeholder identifiers contain underscores;
+         renaming via scripts/dev-setup.sh strips this whole marked block so the
+         new project keeps the strict CA1707 floor. -->
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == '__dotnet_template__.Core' or '$(MSBuildProjectName)' == '__dotnet_template__.Core.Tests'">
+        <NoWarn>$(NoWarn);CA1707</NoWarn>
+    </PropertyGroup>
+    <!-- template-placeholder-only:end -->
+
     <ItemGroup Label="Internals Visible To Tests">
         <InternalsVisibleTo Include="$(AssemblyName).Tests"/>
     </ItemGroup>

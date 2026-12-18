@@ -38,6 +38,7 @@ public sealed class GreeterTests
         result.ShouldBe($"{prefix}, {name}!");
     }
 
+    // Why not use property here: the contract names each whitespace boundary character as a distinct rejected case.
     [Theory]
     [InlineData("")]
     [InlineData(" ")]

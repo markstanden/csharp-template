@@ -1,0 +1,24 @@
+{
+    "version": "98b60ca7f78f",
+    "seed": [
+        "editorconfig",
+        "gitattributes",
+        "dotnetProps",
+        "agentsBlock",
+        "workflow"
+    ],
+    "coverage": {
+        "dotnet": {
+            "command": "dotnet test __dotnet_template__.slnx && ./scripts/normalise-coverage.sh",
+            "minimums": {
+                "line": 100,
+                "branch": 100
+            },
+            "fileMinimums": {
+                "line": 100,
+                "branch": 100
+            },
+            "source": ["src/**/*.cs"]
+        }
+    }
+}

@@ -121,6 +121,9 @@ function createEnvironment(): VerifyEnvironment {
             .sort()
             .map((name) => `scripts/${name}`),
         ".githooks/pre-commit",
+        ...["tools/mutation/run.sh"].filter((file) =>
+            existsSync(join(root, ...file.split("/"))),
+        ),
     ];
     return {
         root,

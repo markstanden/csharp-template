@@ -47,7 +47,11 @@ function fakeEnvironment({
             solution: "App.slnx",
             env: {},
             runner,
-            shellFiles: ["scripts/a.sh", ".githooks/pre-commit"],
+            shellFiles: [
+                "scripts/a.sh",
+                ".githooks/pre-commit",
+                "tools/mutation/run.sh",
+            ],
             shellcheck,
             stdout: { write: (chunk) => stdout.push(chunk) },
             stderr: { write: (chunk) => stderr.push(chunk) },
@@ -73,7 +77,7 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
         {
             code: 0,
             commands: [
-                "/usr/bin/shellcheck scripts/a.sh .githooks/pre-commit",
+                "/usr/bin/shellcheck scripts/a.sh .githooks/pre-commit tools/mutation/run.sh",
                 "node --test scripts/lib/*.test.mts",
                 "/repo/scripts/dotnet-format.sh",
                 "dotnet build App.slnx --verbosity quiet",

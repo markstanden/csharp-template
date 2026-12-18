@@ -1,4 +1,4 @@
-# **dotnet_template**
+# `__dotnet_template__`
 
 Starter template with engineering guardrails wired in from the first commit:
 the `defined` gate, strict code style, warnings-as-errors, formatting, git hooks,

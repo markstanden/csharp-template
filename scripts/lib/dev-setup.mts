@@ -137,15 +137,12 @@ export function stripTemplateOnlyBlocks(text: string): string {
     const kept: string[] = [];
     let skipping = false;
     for (const rawLine of text.split("\n")) {
-        const line = rawLine.replaceAll("\r", "");
-        if (line.includes("<!-- template-placeholder-only:start -->")) {
+        const trimmed = rawLine.replaceAll("\r", "").trim();
+        if (trimmed === "<!-- template-placeholder-only:start -->") {
             skipping = true;
             continue;
         }
-        if (
-            skipping &&
-            line.includes("<!-- template-placeholder-only:end -->")
-        ) {
+        if (skipping && trimmed === "<!-- template-placeholder-only:end -->") {
             skipping = false;
             continue;
         }
@@ -241,15 +238,13 @@ function replacePlaceholderInContents(root: string, name: string): void {
         }
         const absolute = join(root, ...file.split("/"));
         const text = readTextIfText(absolute);
-        if (text === null) {
+        if (text === null || !text.includes(PLACEHOLDER)) {
             continue;
         }
         const updated = stripTemplateOnlyBlocks(
             text.replaceAll(PLACEHOLDER, name),
         );
-        if (updated !== text) {
-            writeFileSync(absolute, updated, "utf8");
-        }
+        writeFileSync(absolute, updated, "utf8");
     }
 }
 

@@ -147,9 +147,24 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
             join(root, "scripts", "lib", "dev-setup.mts"),
             `export const PLACEHOLDER = "${PLACEHOLDER}";`,
         );
+        const markerTestSource = [
+            "const fixture = [",
+            "    '    <!-- template-placeholder-only:start -->',",
+            "    '    <PropertyGroup>allow</PropertyGroup>',",
+            "    '    <!-- template-placeholder-only:end -->',",
+            "].join('\\n');",
+            "",
+        ].join("\n");
+        writeFileSync(
+            join(root, "scripts", "lib", "dev-setup.test.mts"),
+            markerTestSource,
+        );
+        const notesSource =
+            "literal <!-- template-placeholder-only:start -->\nstill here\nliteral <!-- template-placeholder-only:end -->\n";
+        writeFileSync(join(root, "notes.txt"), notesSource);
         writeFileSync(
             join(root, "README.md"),
-            `# ${PLACEHOLDER}\n\n## Creating a new project from this template\n\nremove me\n\n## Next\n\nkeep\n`,
+            `# \`${PLACEHOLDER}\`\n\n## Creating a new project from this template\n\nremove me\n\n## Next\n\nkeep\n`,
         );
         writeFileSync(
             join(root, "Directory.Build.targets"),
@@ -186,6 +201,11 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
                     "utf8",
                 ),
                 readme: readFileSync(join(root, "README.md"), "utf8"),
+                testFixtureUntouched: readFileSync(
+                    join(root, "scripts", "lib", "dev-setup.test.mts"),
+                    "utf8",
+                ),
+                notesUntouched: readFileSync(join(root, "notes.txt"), "utf8"),
                 targets: readFileSync(
                     join(root, "Directory.Build.targets"),
                     "utf8",
@@ -197,7 +217,9 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
                 projectExists: true,
                 content: "<Project>MyApp</Project>",
                 selfUntouched: `export const PLACEHOLDER = "${PLACEHOLDER}";`,
-                readme: "# MyApp\n\n## Next\n\nkeep\n",
+                readme: "# `MyApp`\n\n## Next\n\nkeep\n",
+                testFixtureUntouched: markerTestSource,
+                notesUntouched: notesSource,
                 targets:
                     "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
                 staleArtifactsGone: true,

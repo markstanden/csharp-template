@@ -46,6 +46,9 @@ ScaffoldingReadMe.txt
 *.bak
 CodeCoverage/
 
+# Mutation testing artefacts (tools/mutation)
+.mutation-testing/
+
 # .NET local tool shims (installed by `dotnet tool restore`)
 .dotnet/
 

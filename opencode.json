@@ -1,19 +1,19 @@
 {
-  "$schema": "https://opencode.ai/config.json",
-  "lsp": {
-    "csharp": {
-      "command": [
-        "dotnet",
-        "tool",
-        "run",
-        "roslyn-language-server",
-        "--",
-        "--stdio",
-        "--autoLoadProjects"
-      ]
+    "$schema": "https://opencode.ai/config.json",
+    "lsp": {
+        "csharp": {
+            "command": [
+                "dotnet",
+                "tool",
+                "run",
+                "roslyn-language-server",
+                "--",
+                "--stdio",
+                "--autoLoadProjects"
+            ]
+        }
+    },
+    "permission": {
+        "lsp": "allow"
     }
-  },
-  "permission": {
-    "lsp": "allow"
-  }
 }

@@ -44,9 +44,9 @@ Guidance for AI agents and humans working in this repository.
 - `.defined.json` owns the gate: pinned image, `seed` tokens (gate-owned
   `.editorconfig`, `.gitattributes`, `Directory.Build.props`, managed AGENTS block
   and `.github/workflows/defined--verify.yml`) and `coverage.dotnet` floors/source.
-  Coverlet only generates the Cobertura report; `scripts/normalise-coverage.sh`
-  rebases its OS-root paths into repo-relative paths. Never duplicate coverage
-  thresholds in the csproj.
+  The test project runs under Microsoft.Testing.Platform (`global.json`) and
+  generates Cobertura with `Microsoft.Testing.Extensions.CodeCoverage`; no path
+  normaliser is needed. Never duplicate coverage thresholds in the csproj.
 - `tools/mutation/` holds the Stryker.NET audit config and `run.sh`; reports go to
   the gitignored `.mutation-testing/`. Mutation is audit-only, never a gate entry.
 
@@ -64,20 +64,20 @@ Guidance for AI agents and humans working in this repository.
 - **Tests and coverage**: `defined comply` runs the gate and enforces the
   `coverage.dotnet` minimums in `.defined.json` (100% line and branch aggregate and
   per file over `src/**/*.cs`). `./scripts/verify.sh` runs shellcheck, script tests,
-  format verification, build, tests and coverage-report normalization; it is the
-  fast inner loop. Plain `dotnet build` and the pre-commit hook skip tests/coverage.
+  format verification, build and tests; it is the fast inner loop. Plain
+  `dotnet build` and the pre-commit hook skip tests/coverage.
 
 ## Packages, tests and mutation
 
 - Add NuGet dependencies via CPM: put the version in `Directory.Packages.props` and
   reference the package without a version in the csproj. A direct `Version` in a
   csproj fails the build (NU1008).
-- Tests use xunit v3, FsCheck (`FsCheck.Xunit.v3`), Shouldly (`ShouldBe`), and
-  NSubstitute; Xunit/NSubstitute/Shouldly are global usings in the test csproj.
-- Version pin note: `xunit.v3` stays on 3.x and `FsCheck.Xunit.v3` on 3.3.4 because
-  xunit.v3 4.x / FsCheck.Xunit.v3 3.4+ require Microsoft.Testing.Platform, and the
-  current defined gate invokes `dotnet test <workspace>` positionally (MTP requires
-  `--solution`). Revisit together with the gate's MTP support.
+- Tests use xunit v3 4.x, FsCheck (`FsCheck.Xunit.v3` 3.6.0), Shouldly (`ShouldBe`),
+  and NSubstitute; Xunit/NSubstitute/Shouldly are global usings in the test csproj.
+- The test project runs under Microsoft.Testing.Platform: `global.json` selects
+  `Microsoft.Testing.Platform` as the `dotnet test` runner, `xunit.v3` 4.x is MTP v2
+  only, and no VSTest packages are referenced. FsCheck.Xunit.v3 3.6.0 requires
+  xunit.v3 4.x.
 - Property tests: pair `<Subject>Tests.cs` with `<Subject>PropertyTests.cs`. Document
   the law with `/// <summary>`, register an `Arbitrary<T>` with a shrinker at the
   property, keep one law/one Act/one Assert, prove falsifiability with a
@@ -86,21 +86,20 @@ Guidance for AI agents and humans working in this repository.
   named example and a ledger replay.
 - Internal members are visible to the test project (`InternalsVisibleTo` in
   `Directory.Build.targets`), so test them directly instead of via reflection.
-- The `Exclude` property in the test csproj keeps test-infra packages (xunit,
-  FsCheck/FSharp, NSubstitute, Shouldly, coverlet, Microsoft.TestPlatform) out of
-  the measurement (note: it is `Exclude`, not `CoverletExclude`, which coverlet
-  ignores). Coverlet measures every project assembly that ships a PDB, so new
-  projects are covered automatically — extend `Exclude` only if a dependency's PDB
-  ends up in the test output.
-- Run a single test with `dotnet test --filter "FullyQualifiedName~<name>"`; add
-  `-p:CollectCoverage=false` for a partial run. Run `./scripts/verify.sh` and
-  `defined comply` before committing.
+- Coverage uses `Microsoft.Testing.Extensions.CodeCoverage` (`--coverage
+--coverage-output-format cobertura --coverage-output <absolute path>`); the test
+  assembly is excluded by default (`IncludeTestAssembly=false`). Keep `.defined.json`
+  as the single coverage-floor authority; add a `.runsettings` via
+  `--coverage-settings` only if a third-party module appears in the report.
+- Run a single test with `dotnet test --project
+tests/__dotnet_template__.Core.Tests/__dotnet_template__.Core.Tests.csproj
+--filter-method "*Greet*"` (xunit's MTP filter option); run `./scripts/verify.sh`
+  and `defined comply` before committing.
 - Mutation audit: `./tools/mutation/run.sh` (Stryker.NET 5.2.0 pinned in
   `.config/dotnet-tools.json`). `tools/mutation/stryker-config.json` sets
-  `"test-runner": "mtp"`; the runner sets `StrykerMtp=true`, which switches the
-  test project to an executable MTP test project and drops the VSTest packages for
-  the audit only. Do not patch the tracked csproj by hand and do not run mutation
-  while editing the tree. Read survivor clusters, not just the percentage.
+  `"test-runner": "mtp"`; the test project is already MTP natively, so no conditional
+  MSBuild switch is needed. Do not patch the tracked csproj by hand and do not run
+  mutation while editing the tree. Read survivor clusters, not just the percentage.
 
 ## Workflow
 

@@ -70,7 +70,7 @@ export function runMutationCli(
         ],
         {
             cwd: environment.testProjectDir,
-            env: { ...environment.env, StrykerMtp: "true" },
+            env: environment.env,
             stream: true,
         },
     );

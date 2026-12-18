@@ -1,5 +1,5 @@
 {
-    "version": "98b60ca7f78f",
+    "version": "65d494b189d1",
     "seed": [
         "editorconfig",
         "gitattributes",
@@ -9,7 +9,7 @@
     ],
     "coverage": {
         "dotnet": {
-            "command": "dotnet test __dotnet_template__.slnx && ./scripts/normalise-coverage.sh",
+            "command": "mkdir -p TestResults && dotnet test --project tests/__dotnet_template__.Core.Tests/__dotnet_template__.Core.Tests.csproj --coverage --coverage-output-format cobertura --coverage-output \"$(pwd)/TestResults/coverage.cobertura.xml\"",
             "minimums": {
                 "line": 100,
                 "branch": 100

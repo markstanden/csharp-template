@@ -45,8 +45,9 @@ This section is removed automatically by the rename step.
 `.defined.json` owns the gate configuration: the pinned image, seeded gate-owned
 files (`.editorconfig`, `.gitattributes`, `Directory.Build.props`, the managed AGENTS
 block and `.github/workflows/defined--verify.yml`) and the coverage floors and source
-population. Coverlet writes the Cobertura report; `scripts/normalise-coverage.sh`
-rebases its paths for the gate. Never duplicate the coverage floors in the csproj.
+population. The test project runs under Microsoft.Testing.Platform (`global.json`)
+and writes Cobertura with `Microsoft.Testing.Extensions.CodeCoverage`; never
+duplicate the coverage floors in the csproj.
 
 Property tests use FsCheck (`tests/.../GreeterPropertyTests.cs`); mutation tests use
 Stryker.NET via `.config/dotnet-tools.json` and `tools/mutation/` (see

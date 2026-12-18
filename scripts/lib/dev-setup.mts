@@ -496,6 +496,15 @@ function ensureExecutableBits(environment: DevSetupEnvironment): void {
     if (existsSync(hook)) {
         chmodSync(hook, 0o755);
     }
+    const mutationRunner = join(
+        environment.root,
+        "tools",
+        "mutation",
+        "run.sh",
+    );
+    if (existsSync(mutationRunner)) {
+        chmodSync(mutationRunner, 0o755);
+    }
 }
 
 function installHooks(environment: DevSetupEnvironment): number {

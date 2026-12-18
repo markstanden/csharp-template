@@ -7,13 +7,13 @@ of the `defined` gate: run it on demand to find covered-but-unasserted logic.
 
 ```bash
 ./tools/mutation/run.sh
-./tools/mutation/run.sh -- --mutation-level Advanced
+./tools/mutation/run.sh --mutation-level Advanced
 ```
 
 The runner restores the pinned `dotnet-stryker` tool from `.config/dotnet-tools.json`,
 then runs Stryker from `tests/__dotnet_template__.Core.Tests` with
 `StrykerMtp=true`. Reports land in the gitignored `.mutation-testing/` directory
-(`.mutation-testing/reports/mutation-report.json` and the HTML report).
+(`.mutation-testing/reports/mutation-report.json`).
 
 ## Why the MTP switch exists
 
@@ -34,8 +34,7 @@ FsCheck.Xunit.v3 3.4+ requires xunit.v3 4.x, which is MTP-only.
   its `**/*.cs` files are mutated.
 - `thresholds.break` is `0`, so a low score is a report, never a failing build.
 - `concurrency` is capped at 4 to stay safe on WSL and small runners.
-- Artefacts, including the incremental cache and sandbox, stay under
-  `.mutation-testing/`; the directory is in `.gitignore`.
+- Reports stay under `.mutation-testing/`; the directory is in `.gitignore`.
 
 Read survivor clusters rather than only the score: a survivor on a covered line
 is a missing assertion, a boundary never crossed, an equivalent mutant with an

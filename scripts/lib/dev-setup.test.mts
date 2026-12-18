@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import {
+    chmodSync,
     existsSync,
     mkdtempSync,
     mkdirSync,
     readFileSync,
     rmSync,
+    statSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +18,7 @@ import {
     parseDevSetupArgs,
     projectNameError,
     renameProject,
+    runDevSetupCli,
     stripTemplateOnlyBlocks,
     stripTemplateReadmeSection,
     type DevSetupEnvironment,
@@ -199,6 +202,56 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
                     "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
                 staleArtifactsGone: true,
             },
+        );
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+// Why use real-filesystem here: executable bits are filesystem metadata; a temporary fixture proves the setup step restores them.
+test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
+    // Arrange
+    const root = mkdtempSync(join(tmpdir(), "dev-setup-"));
+    try {
+        mkdirSync(join(root, "scripts", "lib"), { recursive: true });
+        mkdirSync(join(root, "tools", "mutation"), { recursive: true });
+        mkdirSync(join(root, ".githooks"), { recursive: true });
+        writeFileSync(
+            join(root, ".env.example"),
+            "FORMAT_ANALYZER_SEVERITY=warn\n",
+        );
+        const wrappers = [
+            join(root, "scripts", "verify.sh"),
+            join(root, "tools", "mutation", "run.sh"),
+            join(root, ".githooks", "pre-commit"),
+        ];
+        for (const wrapper of wrappers) {
+            writeFileSync(wrapper, "#!/usr/bin/env bash\n");
+            chmodSync(wrapper, 0o600);
+        }
+        const fake = environment(root);
+        fake.env.findTool = () => "/usr/bin/tool";
+        fake.env.runner = (command, args) => ({
+            status: 0,
+            stdout:
+                command === "dotnet" && args[0] === "--version"
+                    ? "10.0.100\n"
+                    : "v26.0.0\n",
+            stderr: "",
+        });
+
+        // Act
+        const code = runDevSetupCli(fake.env);
+
+        // Assert
+        assert.deepEqual(
+            {
+                code,
+                modes: wrappers.map(
+                    (wrapper) => statSync(wrapper).mode & 0o111,
+                ),
+            },
+            { code: 0, modes: [0o111, 0o111, 0o111] },
         );
     } finally {
         rmSync(root, { recursive: true, force: true });

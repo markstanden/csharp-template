@@ -68,7 +68,7 @@ test("runMutationCli_Run_RestoresToolsThenRunsStrykerUnderMtp", () => {
         {
             code,
             commands: fake.calls.map((call) => call.args),
-            strykerEnv: fake.calls[1]?.options?.env?.StrykerMtp,
+            strykerEnv: fake.calls[1]?.options?.env,
             strykerCwd: fake.calls[1]?.options?.cwd,
         },
         {
@@ -85,7 +85,7 @@ test("runMutationCli_Run_RestoresToolsThenRunsStrykerUnderMtp", () => {
                     "Advanced",
                 ],
             ],
-            strykerEnv: "true",
+            strykerEnv: { PATH: "/usr/bin" },
             strykerCwd: "/repo/tests/App.Tests",
         },
     );

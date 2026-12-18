@@ -75,19 +75,12 @@ export function runVerifyCli(
                 command: "dotnet",
                 args: [
                     "test",
+                    "--solution",
                     environment.solution,
                     "--no-build",
                     "--verbosity",
                     "minimal",
                 ],
-            },
-            {
-                label: "",
-                command: join(
-                    environment.root,
-                    "scripts/normalise-coverage.sh",
-                ),
-                args: [],
             },
         ];
 

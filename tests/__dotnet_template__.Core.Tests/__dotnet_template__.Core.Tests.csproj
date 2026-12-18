@@ -1,35 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- xunit.v3 3.x requires an executable test project with an app host;
-         setting these explicitly keeps the .NET 10.0.404 SDK image from
-         failing to copy the apphost when Microsoft.NET.Test.Sdk sets the type
-         late. StrykerMtp switches only the runner and drops VSTest packages. -->
+    <!-- xunit.v3 runs as an executable MTP test app; global.json selects the
+         Microsoft.Testing.Platform dotnet test runner. -->
     <OutputType>Exe</OutputType>
     <UseAppHost>true</UseAppHost>
-    <UseMicrosoftTestingPlatformRunner Condition="'$(StrykerMtp)' == 'true'">true</UseMicrosoftTestingPlatformRunner>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CA1062</NoWarn>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <CollectCoverage>true</CollectCoverage>
-    <CoverletOutputFormat>cobertura</CoverletOutputFormat>
-    <CoverletOutput>$(MSBuildThisFileDirectory)../../TestResults/</CoverletOutput>
-    <IncludeTestAssembly>false</IncludeTestAssembly>
-    <Exclude>[xunit*]*,[xunit.runner.visualstudio]*,[NSubstitute*]*,[Castle*]*,[Shouldly*]*,[coverlet*]*,[Microsoft.Testing*]*,[Microsoft.TestPlatform*]*,[Microsoft.NET.Test.Sdk]*,[Microsoft.CodeCoverage]*,[Microsoft.Extensions.*]*,[FsCheck*]*,[FSharp*]*</Exclude>
-  </PropertyGroup>
-
   <ItemGroup>
-    <PackageReference Include="coverlet.msbuild" />
     <PackageReference Include="FsCheck" />
     <PackageReference Include="FsCheck.Xunit.v3" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Condition="'$(StrykerMtp)' != 'true'" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3" />
-    <PackageReference Include="xunit.runner.visualstudio" Condition="'$(StrykerMtp)' != 'true'" />
   </ItemGroup>
 
   <ItemGroup>

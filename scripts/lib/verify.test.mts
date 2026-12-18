@@ -81,8 +81,7 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
                 "node --test scripts/lib/*.test.mts",
                 "/repo/scripts/dotnet-format.sh",
                 "dotnet build App.slnx --verbosity quiet",
-                "dotnet test App.slnx --no-build --verbosity minimal",
-                "/repo/scripts/normalise-coverage.sh",
+                "dotnet test --solution App.slnx --no-build --verbosity minimal",
             ],
         },
     );

@@ -15,6 +15,8 @@ export interface VerifyEnvironment {
     readonly shellFiles: readonly string[];
     /** Absolute shellcheck path, or null when not installed. */
     readonly shellcheck: string | null;
+    /** Absolute TypeScript compiler path, or null when npm dependencies are missing. */
+    readonly tsc: string | null;
     /** Standard output stream. */
     readonly stdout: { write: (chunk: string) => void };
     /** Standard error stream. */
@@ -65,6 +67,11 @@ export function runVerifyCli(
         environment.stderr.write("shellcheck is required but not installed.\n");
         return 1;
     }
+    const tsc = environment.tsc;
+    if (tsc === null) {
+        environment.stderr.write("TypeScript is required; run npm ci.\n");
+        return 1;
+    }
 
     const steps: { label: string; command: string; args: readonly string[] }[] =
         [
@@ -84,7 +91,7 @@ export function runVerifyCli(
             },
             {
                 label: "",
-                command: joinPath(environment.root, "node_modules/.bin/tsc"),
+                command: tsc,
                 args: ["--noEmit"],
             },
             {

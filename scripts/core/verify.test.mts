@@ -20,9 +20,11 @@ interface RecordedCall {
 
 function fakeEnvironment({
     shellcheck = "/usr/bin/shellcheck",
+    tsc = "/repo/node_modules/.bin/tsc",
     failOn,
 }: {
     shellcheck?: string | null;
+    tsc?: string | null;
     failOn?: string;
 } = {}): {
     environment: VerifyEnvironment;
@@ -57,6 +59,7 @@ function fakeEnvironment({
                 "tools/mutation/run.sh",
             ],
             shellcheck,
+            tsc,
             stdout: { write: (chunk) => stdout.push(chunk) },
             stderr: { write: (chunk) => stderr.push(chunk) },
         },
@@ -124,6 +127,24 @@ test("runVerifyCli_MissingShellcheck_FailsBeforeAnyCommand", () => {
             code: 1,
             calls: 0,
             error: "shellcheck is required but not installed.\n",
+        },
+    );
+});
+
+test("runVerifyCli_MissingTypeScript_FailsBeforeAnyCommand", () => {
+    // Arrange
+    const fake = fakeEnvironment({ tsc: null });
+
+    // Act
+    const code = runVerifyCli(fake.environment);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, error: fake.stderr.join("") },
+        {
+            code: 1,
+            calls: 0,
+            error: "TypeScript is required; run npm ci.\n",
         },
     );
 });

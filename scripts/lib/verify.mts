@@ -39,6 +39,7 @@ function createEnvironment(metaUrl: string): VerifyEnvironment {
     const scriptNames = listDirectory(joinPath(root, "scripts")).map(
         (entry) => entry.name,
     );
+    const tscPath = joinPath(root, "node_modules/.bin/tsc");
     return {
         root,
         solution: "__dotnet_template__.slnx",
@@ -55,6 +56,7 @@ function createEnvironment(metaUrl: string): VerifyEnvironment {
             env.PATH ?? "",
             isExecutableFile,
         ),
+        tsc: isExecutableFile(tscPath) ? tscPath : null,
         stdout: { write: writeStdout },
         stderr: { write: writeStderr },
     };

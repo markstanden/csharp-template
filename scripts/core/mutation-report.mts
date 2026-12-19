@@ -184,8 +184,19 @@ function moduleLabel(path: string): string {
     return segments.slice(0, 2).join("/");
 }
 
+/**
+ * Compare two module paths in ascending lexical order.
+ *
+ * @param left The left path.
+ * @param right The right path.
+ * @returns A negative value when left sorts first, zero when equal, positive otherwise.
+ */
+export function compareModulePaths(left: string, right: string): number {
+    return Number(left > right) - Number(left < right);
+}
+
 function sortByPath(left: ModuleRow, right: ModuleRow): number {
-    return Number(left.path > right.path) - Number(left.path < right.path);
+    return compareModulePaths(left.path, right.path);
 }
 
 /**

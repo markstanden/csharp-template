@@ -90,12 +90,74 @@ test("selectCleanTargets_FileDirectoryName_IgnoresNonArtifactDirectory", () => {
     assert.deepEqual(targets, ["obj"]);
 });
 
+test("selectCleanTargets_ArtifactNamedDirectories_AreNotTreatedAsArtifactFiles", () => {
+    // Arrange
+    const entries: TreeEntry[] = [
+        { path: "notes.tmp", kind: "directory" },
+        { path: "TestResult.xml", kind: "directory" },
+    ];
+
+    // Act
+    const targets = selectCleanTargets(entries);
+
+    // Assert
+    assert.deepEqual(targets, []);
+});
+
+test("selectCleanTargets_NunitXml_RequiresAnchoredFileName", () => {
+    // Arrange
+    const entries: TreeEntry[] = [
+        { path: "prefix-nunit-results.xml", kind: "file" },
+        { path: "nunit-results.xml.keep", kind: "file" },
+        { path: "nunit-results.xml", kind: "file" },
+    ];
+
+    // Act
+    const targets = selectCleanTargets(entries);
+
+    // Assert
+    assert.deepEqual(targets, ["nunit-results.xml"]);
+});
+
+test("selectCleanTargets_NestedArtifactChain_PrunesEveryDescendant", () => {
+    // Arrange
+    const entries: TreeEntry[] = [
+        { path: "pkg/bin", kind: "directory" },
+        { path: "pkg/bin/obj", kind: "directory" },
+        { path: "pkg/bin/obj/TestResult", kind: "directory" },
+    ];
+
+    // Act
+    const targets = selectCleanTargets(entries);
+
+    // Assert
+    assert.deepEqual(targets, ["pkg/bin"]);
+});
+
 test("runCleanCli_Help_PrintsUsageWithoutRemoving", () => {
     // Arrange
     const fake = environment([{ path: "bin", kind: "directory" }]);
 
     // Act
     const code = runCleanCli(fake.env, ["--help"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, removed: fake.removed, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            removed: [],
+            usage: "Usage: ./scripts/clean.sh [--dry-run]\n",
+        },
+    );
+});
+
+test("runCleanCli_ShortHelp_PrintsUsageWithoutRemoving", () => {
+    // Arrange
+    const fake = environment([{ path: "bin", kind: "directory" }]);
+
+    // Act
+    const code = runCleanCli(fake.env, ["-h"]);
 
     // Assert
     assert.deepEqual(
@@ -140,7 +202,7 @@ test("runCleanCli_NothingToClean_ReportsNothingToClean", () => {
     );
 });
 
-test("runCleanCli_Clean_RemovesArtifacts", () => {
+test("runCleanCli_Clean_RemovesArtifactsAndReportsCompletion", () => {
     // Arrange
     const fake = environment([{ path: "obj", kind: "directory" }]);
 
@@ -149,8 +211,14 @@ test("runCleanCli_Clean_RemovesArtifacts", () => {
 
     // Assert
     assert.deepEqual(
-        { code, removed: fake.removed },
-        { code: 0, removed: ["obj"] },
+        { code, removed: fake.removed, output: fake.stdout.join("") },
+        {
+            code: 0,
+            removed: ["obj"],
+            output:
+                "removing obj\n" +
+                "==> Clean complete. Run ./scripts/verify.sh for a full clean build.\n",
+        },
     );
 });
 
@@ -162,7 +230,31 @@ test("runCleanCli_UnknownArgument_ReportsUsage", () => {
     const code = runCleanCli(fake.env, ["--wat"]);
 
     // Assert
-    assert.equal(code, 1, fake.stderr.join(""));
+    assert.deepEqual(
+        { code, error: fake.stderr.join("") },
+        {
+            code: 1,
+            error: "ERROR: unknown argument '--wat'. Usage: ./scripts/clean.sh [--dry-run]\n",
+        },
+    );
+});
+
+test("runCleanCli_DryRunWithExtraArgument_ReportsUsage", () => {
+    // Arrange
+    const fake = environment([{ path: "bin", kind: "directory" }]);
+
+    // Act
+    const code = runCleanCli(fake.env, ["--dry-run", "extra"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, removed: fake.removed, error: fake.stderr.join("") },
+        {
+            code: 1,
+            removed: [],
+            error: "ERROR: unknown argument '--dry-run extra'. Usage: ./scripts/clean.sh [--dry-run]\n",
+        },
+    );
 });
 
 test("runCleanCli_MissingGitignore_FailsWithRepoError", () => {
@@ -173,5 +265,11 @@ test("runCleanCli_MissingGitignore_FailsWithRepoError", () => {
     const code = runCleanCli(fake.env);
 
     // Assert
-    assert.equal(code, 1, fake.stderr.join(""));
+    assert.deepEqual(
+        { code, error: fake.stderr.join("") },
+        {
+            code: 1,
+            error: "ERROR: clean.sh must live in the repository's scripts/ directory.\n",
+        },
+    );
 });

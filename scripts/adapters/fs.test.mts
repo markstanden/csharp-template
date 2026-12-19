@@ -5,6 +5,7 @@ import {
     mkdtempSync,
     mkdirSync,
     readFileSync,
+    realpathSync,
     rmSync,
     statSync,
     writeFileSync,
@@ -213,6 +214,23 @@ test("removePath_DirectoryTree_RemovesIt", () => {
     }
 });
 
+// Why use real-filesystem here: removing a missing path is a filesystem edge; the temporary root already exists.
+test("removePath_MissingPath_IsIgnored", () => {
+    // Arrange
+    const root = mkdtempSync(join(tmpdir(), "fs-adapter-"));
+    try {
+        const missing = join(root, "missing");
+
+        // Act
+        removePath(missing);
+
+        // Assert
+        assert.equal(existsSync(missing), false);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 // Why use real-filesystem here: permission bits are filesystem metadata; the temporary fixture proves the mode change.
 test("chmodPath_File_SetsRequestedExecutableBits", () => {
     // Arrange
@@ -244,7 +262,7 @@ test("realPath_PathWithParentSegment_ReturnsCanonicalPath", () => {
         const resolved = realPath(join(nested, ".."));
 
         // Assert
-        assert.equal(resolved, realPath(root));
+        assert.equal(resolved, realpathSync(root));
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

@@ -53,19 +53,39 @@ test("createCommandRunner_MissingCommand_ReportsFailure", () => {
     );
 });
 
-// Why use process-spawn here: the streamed path inherits stdio so the captured output is empty; the child exits without printing.
+// Why use process-spawn here: createCommandRunner captures child stderr; the test uses the current Node binary with no shell.
+test("createCommandRunner_StderrOutput_CapturesStderr", () => {
+    // Arrange
+    const runner = createCommandRunner();
+
+    // Act
+    const result = runner(process.execPath, [
+        "-e",
+        "process.stderr.write('warn')",
+    ]);
+
+    // Assert
+    assert.deepEqual(
+        { status: result.status, stdout: result.stdout, stderr: result.stderr },
+        { status: 0, stdout: "", stderr: "warn" },
+    );
+});
+
+// Why use process-spawn here: the streamed path inherits stdio so the captured output is empty; the child writes a marker to inherited stderr.
 test("createCommandRunner_StreamedCommand_ReturnsExitStatusWithoutCapturedOutput", () => {
     // Arrange
     const runner = createCommandRunner();
 
     // Act
-    const result = runner(process.execPath, ["-e", "process.exit(0)"], {
-        stream: true,
-    });
+    const result = runner(
+        process.execPath,
+        ["-e", "process.stderr.write('streamed')"],
+        { stream: true },
+    );
 
     // Assert
     assert.deepEqual(
-        { status: result.status, stdout: result.stdout },
-        { status: 0, stdout: "" },
+        { status: result.status, stdout: result.stdout, stderr: result.stderr },
+        { status: 0, stdout: "", stderr: "" },
     );
 });

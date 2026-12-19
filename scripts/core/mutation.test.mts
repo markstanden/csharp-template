@@ -81,6 +81,8 @@ test("runMutationCli_Run_RestoresToolsThenRunsEveryTargetUnderItsTestProject", (
             commands: fake.calls.map((call) => call.args),
             cwds: fake.calls.map((call) => call.options?.cwd),
             envs: fake.calls.map((call) => call.options?.env),
+            streams: fake.calls.map((call) => call.options?.stream),
+            stdout: fake.stdout,
         },
         {
             code: 0,
@@ -115,11 +117,57 @@ test("runMutationCli_Run_RestoresToolsThenRunsEveryTargetUnderItsTestProject", (
                 { PATH: "/usr/bin" },
                 { PATH: "/usr/bin" },
             ],
+            streams: [true, true, true],
+            stdout: [
+                "Restoring local .NET tools...\n",
+                "Running Core Stryker.NET mutation audit (audit-only; thresholds do not fail)...\n",
+                "Running Adapters Stryker.NET mutation audit (audit-only; thresholds do not fail)...\n",
+            ],
         },
     );
 });
 
-test("runMutationCli_RestoreFailure_SkipsStryker", () => {
+test("runMutationCli_NoArguments_PassesNoExtraStrykerArguments", () => {
+    // Arrange
+    const fake = fakeEnvironment();
+
+    // Act
+    const code = runMutationCli(fake.environment);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            strykerArgs: fake.calls
+                .filter(
+                    (call) =>
+                        call.command === "dotnet" && call.args[0] === "stryker",
+                )
+                .map((call) => call.args),
+        },
+        {
+            code: 0,
+            strykerArgs: [
+                [
+                    "stryker",
+                    "--config-file",
+                    "/repo/tools/mutation/stryker-core.json",
+                    "--output",
+                    "/repo/.mutation-testing/core",
+                ],
+                [
+                    "stryker",
+                    "--config-file",
+                    "/repo/tools/mutation/stryker-adapters.json",
+                    "--output",
+                    "/repo/.mutation-testing/adapters",
+                ],
+            ],
+        },
+    );
+});
+
+test("runMutationCli_RestoreFailure_SkipsStrykerAndReportsAbort", () => {
     // Arrange
     const fake = fakeEnvironment({ failOn: "dotnet tool restore" });
 
@@ -127,7 +175,14 @@ test("runMutationCli_RestoreFailure_SkipsStryker", () => {
     const code = runMutationCli(fake.environment);
 
     // Assert
-    assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 1 });
+    assert.deepEqual(
+        { code, calls: fake.calls.length, error: fake.stderr.join("") },
+        {
+            code: 1,
+            calls: 1,
+            error: "Mutation run aborted: dotnet tool restore failed.\n",
+        },
+    );
 });
 
 test("runMutationCli_FirstTargetFailure_StopsBeforeSecondTarget", () => {
@@ -153,8 +208,34 @@ test("runMutationCli_Help_PrintsUsageWithoutRunningCommands", () => {
         {
             code,
             calls: fake.calls.length,
-            usage: fake.stdout.join("").startsWith("Usage:"),
+            usage: fake.stdout.join(""),
         },
-        { code: 0, calls: 0, usage: true },
+        {
+            code: 0,
+            calls: 0,
+            usage:
+                "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
+                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n",
+        },
+    );
+});
+
+test("runMutationCli_ShortHelp_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = fakeEnvironment();
+
+    // Act
+    const code = runMutationCli(fake.environment, ["-h"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            calls: 0,
+            usage:
+                "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
+                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n",
+        },
     );
 });

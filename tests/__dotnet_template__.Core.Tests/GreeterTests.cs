@@ -21,10 +21,15 @@ public sealed class GreeterTests
         result.ShouldBe($"{prefix}, {name}!");
     }
 
+    // Why not use property here: readable whitespace-preservation examples; the paired greeting property law covers the general domain.
     [Theory]
     [InlineData("World")]
     [InlineData("John")]
     [InlineData("Jane")]
+    [InlineData(" Ada ")]
+    [InlineData("Mary Jane")]
+    [InlineData("\tAda\t")]
+    [InlineData("\u00A0Ada\u00A0")]
     public void Greet_WithValidName_ReturnsExpectedPrefixedGreeting(string name)
     {
         // Arrange
@@ -46,6 +51,8 @@ public sealed class GreeterTests
     [InlineData("\r")]
     [InlineData("\r\n")]
     [InlineData("\t")]
+    [InlineData("\u00A0")]
+    [InlineData("\u2003")]
     public void Greet_WithWhitespaceName_ThrowsArgumentExceptionWithExpectedMessage(string name)
     {
         // Arrange
@@ -61,5 +68,18 @@ public sealed class GreeterTests
         ex.ShouldBeOfType<ArgumentException>();
         ex.Message.ShouldContain(parameterName);
         ex.Message.ShouldContain("empty string");
+    }
+
+    [Fact]
+    public void Greet_WithNullName_ThrowsArgumentNullException()
+    {
+        // Arrange
+        Greeter greeter = new();
+
+        // Act
+        Action act = () => greeter.Greet(null!);
+
+        // Assert
+        act.ShouldThrow<ArgumentNullException>().ParamName.ShouldBe("name");
     }
 }

@@ -43,6 +43,15 @@ test("selectCleanTargets_ArtifactDirsAndFiles_AreSelectedAndPruned", () => {
         { path: "src/App/bin/Debug/app.dll", kind: "file" },
         { path: "TestResults", kind: "directory" },
         { path: "TestResults/coverage.cobertura.xml", kind: "file" },
+        { path: "TestResult", kind: "directory" },
+        { path: "CodeCoverage", kind: "directory" },
+        { path: ".mutation-testing", kind: "directory" },
+        {
+            path: ".mutation-testing/scripts-report.json",
+            kind: "file",
+        },
+        { path: "coverage", kind: "directory" },
+        { path: "coverage/lcov.info", kind: "file" },
         { path: "src/App/.msCoverageSourceRootsMapping", kind: "file" },
         { path: "notes.tmp", kind: "file" },
         { path: "TestResult.xml", kind: "file" },
@@ -55,9 +64,13 @@ test("selectCleanTargets_ArtifactDirsAndFiles_AreSelectedAndPruned", () => {
 
     // Assert
     assert.deepEqual(targets, [
+        ".mutation-testing",
+        "CodeCoverage",
+        "coverage",
         "notes.tmp",
         "nunit-results.xml",
         "src/App/bin",
+        "TestResult",
         "TestResult.xml",
         "TestResults",
     ]);

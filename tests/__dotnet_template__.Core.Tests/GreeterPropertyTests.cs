@@ -67,6 +67,25 @@ public sealed class GreeterPropertyTests
     }
 
     /// <summary>
+    /// The generator reaches names containing whitespace around a
+    /// non-whitespace character.
+    /// </summary>
+    [Fact]
+    public void ValidGreeting_reachesWhitespaceBearingNames()
+    {
+        // Act
+        IReadOnlyList<GreetingCase> samples = Gen.Sample(
+            GreeterArbitraries.ValidGreeting().Generator,
+            200,
+            new Rnd(1234567890UL, 987654321UL),
+            50);
+
+        // Assert
+        samples.Any(sample => sample.Name.Any(char.IsWhiteSpace))
+            .ShouldBeTrue("the generator must reach whitespace-bearing names");
+    }
+
+    /// <summary>
     /// The canary matrix for the greeting-format law: a real greeter control
     /// row and a mutant that drops the exclamation mark.
     /// </summary>
@@ -109,17 +128,20 @@ public sealed class GreeterPropertyTests
 }
 
 /// <summary>
-/// The generated greeting domain: a prefix of printable characters and a
-/// non-empty name drawn from letters, digits, punctuation and non-ASCII text.
+/// The generated greeting domain: a prefix of printable characters and a name
+/// containing at least one non-whitespace character.
 /// </summary>
 public static class GreeterArbitraries
 {
     private const string NameCharacters =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!?é漢";
 
+    private const string WhitespaceCharacters = " \t\r\n\u00A0\u2003";
+
     /// <summary>
-    /// Builds a greeting case from the documented domain, excluding names made
-    /// only of whitespace, and shrinks names and prefixes toward shorter values.
+    /// Builds a greeting case from the documented domain, always containing a
+    /// non-whitespace character, and shrinks names and prefixes toward shorter
+    /// valid values.
     /// </summary>
     public static Arbitrary<GreetingCase> ValidGreeting()
     {
@@ -127,22 +149,41 @@ public static class GreeterArbitraries
             [' ', '!', '?', 'H', 'e', 'l', 'o', 'W', 'r', 'd', 'é', '漢']);
         Gen<string> prefix = Gen.ArrayOf(prefixCharacter)
             .Select(characters => new string(characters));
-        Gen<char> nameCharacter = Gen.Elements(NameCharacters.ToCharArray());
-        Gen<string> name = from length in Gen.Choose(1, 12)
-                           from characters in Gen.ArrayOf(nameCharacter, length)
-                           select new string(characters);
+        Gen<char> nameCoreCharacter = Gen.Elements(NameCharacters.ToCharArray());
+        Gen<char> nameCharacter = Gen.Elements(
+            (NameCharacters + WhitespaceCharacters).ToCharArray());
+        Gen<string> leadingWhitespace = from length in Gen.Choose(0, 2)
+                                        from characters in Gen.ArrayOf(
+                                            Gen.Elements(WhitespaceCharacters.ToCharArray()),
+                                            length)
+                                        select new string(characters);
+        Gen<string> remainingCharacters = from length in Gen.Choose(0, 8)
+                                          from characters in Gen.ArrayOf(nameCharacter, length)
+                                          select new string(characters);
+        Gen<string> name = from leading in leadingWhitespace
+                           from core in nameCoreCharacter
+                           from rest in remainingCharacters
+                           select $"{leading}{core}{rest}";
         Gen<GreetingCase> greeting = from generatedPrefix in prefix
                                      from generatedName in name
                                      select new GreetingCase(generatedPrefix, generatedName);
         return Arb.From(greeting, ShrinkGreeting);
     }
 
-    /// <summary>Shrinks a greeting toward shorter names and an empty prefix.</summary>
+    /// <summary>Shrinks a greeting toward shorter valid names and an empty prefix.</summary>
     private static IEnumerable<GreetingCase> ShrinkGreeting(GreetingCase greeting)
     {
-        if (greeting.Name.Length > 1)
+        for (int index = 0; index < greeting.Name.Length; index++)
         {
-            yield return greeting with { Name = greeting.Name[..^1] };
+            if (greeting.Name.Length == 1)
+            {
+                break;
+            }
+            string shorter = greeting.Name.Remove(index, 1);
+            if (shorter.Any(character => !char.IsWhiteSpace(character)))
+            {
+                yield return greeting with { Name = shorter };
+            }
         }
         if (greeting.Prefix.Length > 0)
         {

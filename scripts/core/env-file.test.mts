@@ -7,10 +7,15 @@ test("parseEnvFile_CommentsBlanksAndQuotes_AreNormalised", () => {
     // Arrange
     const text = [
         "# comment",
+        "# KEY=commented",
+        "  # INDENTED=commented",
         "",
         "FORMAT_ANALYZER_SEVERITY=warn",
+        " PAD_KEY = padded value ",
         "QUOTED='value'",
         'DOUBLE="other value"',
+        'EMPTY_DOUBLE=""',
+        "EMPTY_SINGLE=''",
         "NO_EQUALS",
         "=missing-key",
         'UNCLOSED="value',
@@ -26,8 +31,11 @@ test("parseEnvFile_CommentsBlanksAndQuotes_AreNormalised", () => {
     // Assert
     assert.deepEqual(parsed, {
         FORMAT_ANALYZER_SEVERITY: "warn",
+        PAD_KEY: "padded value",
         QUOTED: "value",
         DOUBLE: "other value",
+        EMPTY_DOUBLE: "",
+        EMPTY_SINGLE: "",
         UNCLOSED: '"value',
         SHORT: '"',
         SINGLE: "'unclosed",

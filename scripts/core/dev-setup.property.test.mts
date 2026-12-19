@@ -8,14 +8,12 @@ import { stripTemplateOnlyBlocks } from "./dev-setup.mts";
 const MARKER_START = "<!-- template-placeholder-only:start -->";
 const MARKER_END = "<!-- template-placeholder-only:end -->";
 
-/**
- * Whether the text still carries a template-only marker line.
- */
-function hasTemplateMarker(text: string): boolean {
-    return text.split("\n").some((rawLine) => {
-        const trimmed = rawLine.replaceAll("\r", "").trim();
-        return trimmed === MARKER_START || trimmed === MARKER_END;
-    });
+/** One generated text and the ordinary lines it must preserve. */
+interface MarkedCase {
+    /** The complete input text. */
+    readonly text: string;
+    /** The ordinary lines left after marked blocks are removed. */
+    readonly expected: string;
 }
 
 /**
@@ -28,39 +26,48 @@ const ordinaryLineArbitrary = fc.oneof(
 );
 
 /**
- * The documented marked-text domain: ordinary lines and complete balanced
- * template-only blocks, each block wrapped by its start and end markers.
+ * One documented segment: an ordinary line, or a complete balanced
+ * template-only block wrapped by its start and end markers.
  */
-const markedTextArbitrary = fc
-    .array(
-        fc.oneof(
-            ordinaryLineArbitrary,
-            fc
-                .array(ordinaryLineArbitrary, { maxLength: 4 })
-                .map((inside) =>
-                    [MARKER_START, ...inside, MARKER_END].join("\n"),
-                ),
-        ),
-        { maxLength: 6 },
-    )
-    .map((segments) => segments.join("\n"));
+const markedSegmentArbitrary = fc.oneof(
+    ordinaryLineArbitrary.map((text) => ({ text, kept: true })),
+    fc.array(ordinaryLineArbitrary, { maxLength: 4 }).map((inside) => ({
+        text: [MARKER_START, ...inside, MARKER_END].join("\n"),
+        kept: false,
+    })),
+);
 
 /**
- * The documented strip law: for any text, removing template-only blocks leaves
- * no template-only marker line behind.
+ * The documented marked-text domain: ordinary lines interleaved with complete
+ * balanced template-only blocks, paired with the ordinary lines they preserve.
  */
-test("stripTemplateOnlyBlocks_ForAnyMarkedText_RemovesMarkerLines", () => {
-    // Act & Assert
-    fc.assert(
-        fc.property(markedTextArbitrary, (text) => {
-            // Act
-            const stripped = stripTemplateOnlyBlocks(text);
+const markedTextArbitrary = fc
+    .array(markedSegmentArbitrary, { maxLength: 6 })
+    .map((segments) => ({
+        text: segments.map((segment) => segment.text).join("\n"),
+        expected: segments
+            .filter((segment) => segment.kept)
+            .map((segment) => segment.text)
+            .join("\n"),
+    }));
 
-            // Assert
-            return !hasTemplateMarker(stripped);
-        }),
-        { seed: PROPERTY_SEED },
-    );
+/**
+ * Whether stripping the generated text removes the blocks and keeps every
+ * ordinary line verbatim.
+ */
+function isStrippedToExpected(candidate: MarkedCase): boolean {
+    return stripTemplateOnlyBlocks(candidate.text) === candidate.expected;
+}
+
+/**
+ * The documented strip law: for any text of ordinary lines and balanced
+ * template-only blocks, removing the blocks preserves the ordinary lines.
+ */
+test("stripTemplateOnlyBlocks_ForAnyMarkedText_PreservesUnmarkedLines", () => {
+    // Act & Assert
+    fc.assert(fc.property(markedTextArbitrary, isStrippedToExpected), {
+        seed: PROPERTY_SEED,
+    });
 });
 
 test("markedTextArbitrary_reachesMarkersAndOrdinaryLines", () => {
@@ -72,19 +79,24 @@ test("markedTextArbitrary_reachesMarkersAndOrdinaryLines", () => {
 
     // Assert
     assert.equal(
-        samples.some((sample) => sample.includes(MARKER_START)),
+        samples.some((sample) => sample.text.includes(MARKER_START)),
         true,
         "a start marker is reached",
     );
     assert.equal(
-        samples.some((sample) => sample.includes(MARKER_END)),
+        samples.some((sample) => sample.text.includes(MARKER_END)),
         true,
         "an end marker is reached",
     );
     assert.equal(
-        samples.some((sample) => sample.trim() === ""),
+        samples.some((sample) => sample.text.trim() === ""),
         true,
         "an empty text is reached",
+    );
+    assert.equal(
+        samples.some((sample) => sample.text !== sample.expected),
+        true,
+        "a removable block is reached",
     );
 });
 
@@ -95,19 +107,31 @@ interface MutationCase {
     readonly judge: () => boolean;
 }
 
-const CANARY_TEXT = `before\n${MARKER_START}\ninside\n${MARKER_END}\nafter`;
+const CANARY: MarkedCase = {
+    text: `before\n${MARKER_START}\ninside\n${MARKER_END}\nafter`,
+    expected: "before\nafter",
+};
 
 const MUTATIONS: MutationCase[] = [
     {
-        because: "control: the real strip removes both marker lines",
+        because:
+            "control: the real strip removes blocks and keeps ordinary lines",
         expected: true,
-        judge: () => !hasTemplateMarker(stripTemplateOnlyBlocks(CANARY_TEXT)),
+        judge: () => isStrippedToExpected(CANARY),
     },
     {
         because:
-            "the unstripped text still has markers, so the absence clause must reject it",
+            "the unstripped text still has markers, so the equality clause must reject it",
         expected: false,
-        judge: () => !hasTemplateMarker(CANARY_TEXT),
+        judge: () => CANARY.text === CANARY.expected,
+    },
+    {
+        because:
+            "a stripper that drops an ordinary line must fail the equality clause",
+        expected: false,
+        judge: () =>
+            stripTemplateOnlyBlocks(CANARY.text).replace("before\n", "") ===
+            CANARY.expected,
     },
 ];
 

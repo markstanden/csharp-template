@@ -36,7 +36,7 @@ import {
     type DevSetupEnvironment,
     type FileSystemPort,
 } from "./dev-setup.mts";
-import type { CommandRunner } from "./command.mts";
+import type { CommandOptions, CommandRunner } from "./command.mts";
 
 const fsPort: FileSystemPort = {
     readTextFile,
@@ -340,6 +340,12 @@ interface FakeEnvironmentOptions {
     readonly isRoot?: boolean;
 }
 
+interface RecordedCommand {
+    readonly command: string;
+    readonly args: readonly string[];
+    readonly options?: CommandOptions;
+}
+
 interface FakeEnvironment {
     readonly env: DevSetupEnvironment;
     readonly stdout: string[];
@@ -349,6 +355,7 @@ interface FakeEnvironment {
     readonly removed: string[];
     readonly renamed: Array<readonly [string, string]>;
     readonly chmods: Array<readonly [string, number]>;
+    readonly calls: RecordedCommand[];
 }
 
 function createFakeEnvironment(
@@ -361,6 +368,7 @@ function createFakeEnvironment(
     const removed: string[] = [];
     const renamed: Array<readonly [string, string]> = [];
     const chmods: Array<readonly [string, number]> = [];
+    const calls: RecordedCommand[] = [];
     const stdout: string[] = [];
     const stderr: string[] = [];
     const addParents = (path: string): void => {
@@ -494,7 +502,8 @@ function createFakeEnvironment(
     };
     const runner: CommandRunner =
         options.runner ??
-        ((command, args) => {
+        ((command, args, options) => {
+            calls.push({ command, args, options });
             if (args[0] === "--version") {
                 return {
                     status: 0,
@@ -524,6 +533,7 @@ function createFakeEnvironment(
         removed,
         renamed,
         chmods,
+        calls,
     };
 }
 
@@ -1006,6 +1016,32 @@ test("runDevSetupCli_MissingNpm_FailsDependencyCheck", () => {
     assert.deepEqual(
         { code, error: fake.stderr.join("").includes("npm is required") },
         { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_Run_InstallsNodeDependenciesWithNpmCi", () => {
+    // Arrange
+    const fake = createFakeEnvironment({ files: successFiles() });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            npmCalls: fake.calls.filter((call) => call.command === "npm"),
+        },
+        {
+            code: 0,
+            npmCalls: [
+                {
+                    command: "npm",
+                    args: ["ci", "--no-audit", "--no-fund"],
+                    options: { cwd: "/repo", env: {}, stream: true },
+                },
+            ],
+        },
     );
 });
 

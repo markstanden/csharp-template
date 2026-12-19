@@ -52,6 +52,7 @@ exact pins (`@stryker-mutator/core`, `@stryker-mutator/tap-runner` and a local
 ```bash
 npm --prefix tools/mutation run mutation:scripts:dry   # prove sandbox and test set
 npm --prefix tools/mutation run mutation:scripts       # full audit (audit-only)
+npm --prefix tools/mutation run mutation:baseline      # regenerate BASELINE.md
 ```
 
 `stryker-js.config.mjs` mutates `scripts/core/**/*.mts` and

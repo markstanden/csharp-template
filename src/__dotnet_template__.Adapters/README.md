@@ -23,10 +23,10 @@ supplied by the composition root.
 
 - `TextWriterGreetingSink.cs` — implements `IGreetingSink` over an injected
   `TextWriter` (with an optional explicit line ending).
-- `../__dotnet_template__.Adapters.Tests/` (from this folder:
-  `../../tests/...`) — in-process, observable-effect tests and an FsCheck law
-  with a canary for the sink contract.
-- `../__dotnet_template__.Architecture.Tests/` — dependency direction and Core
+- `../../tests/__dotnet_template__.Adapters.Tests/` — in-process,
+  observable-effect tests and an FsCheck law with a canary for the sink
+  contract.
+- `../../tests/__dotnet_template__.Architecture.Tests/` — dependency direction and Core
   purity rules.
 
 ## Checks

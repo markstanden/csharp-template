@@ -23,10 +23,10 @@ effect itself.
 
 - `Greeter.cs` — the pure greeting contract (example domain logic) plus the
   `IGreetingSink` port.
-- `../__dotnet_template__.Core.Tests/` (from this folder: `../../tests/...`) —
+- `../../tests/__dotnet_template__.Core.Tests/` —
   named examples in `GreeterTests.cs` and FsCheck laws with a canary in
   `GreeterPropertyTests.cs`.
-- `../__dotnet_template__.Architecture.Tests/` — the dependency and purity
+- `../../tests/__dotnet_template__.Architecture.Tests/` — the dependency and purity
   rules named above.
 
 ## Checks

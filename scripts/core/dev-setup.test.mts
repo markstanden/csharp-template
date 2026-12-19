@@ -81,6 +81,7 @@ test("parseDevSetupArgs_HelpAndExtraArguments_AreClassified", () => {
         { args: ["MyApp"], kind: "run" },
         { args: [], kind: "run" },
         { args: ["A", "B"], kind: "error" },
+        { args: ["--help", "extra"], kind: "error" },
     ];
 
     // Act
@@ -91,6 +92,27 @@ test("parseDevSetupArgs_HelpAndExtraArguments_AreClassified", () => {
         kinds,
         cases.map(({ kind }) => kind),
     );
+});
+
+test("parseDevSetupArgs_Arguments_ReturnsExactParsedShape", () => {
+    // Act
+    const parsed = [
+        parseDevSetupArgs([]),
+        parseDevSetupArgs(["MyApp"]),
+        parseDevSetupArgs(["--help"]),
+        parseDevSetupArgs(["A", "B"]),
+    ];
+
+    // Assert
+    assert.deepEqual(parsed, [
+        { kind: "run" },
+        { kind: "run", projectName: "MyApp" },
+        { kind: "help" },
+        {
+            kind: "error",
+            message: "Usage: ./scripts/dev-setup.sh [project-name]",
+        },
+    ]);
 });
 
 test("projectNameError_InvalidCharacters_ReportsAnError", () => {
@@ -150,6 +172,28 @@ test("stripTemplateOnlyBlocks_MarkedAllowance_IsRemovedAndNeighboursKept", () =>
         stripped,
         "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
         stripped,
+    );
+});
+
+test("stripTemplateOnlyBlocks_CrlfMarkers_AreRemovedAndNeighboursKept", () => {
+    // Arrange
+    const text = [
+        "<Project>",
+        "    <!-- template-placeholder-only:start -->",
+        "    <PropertyGroup>allow</PropertyGroup>",
+        "    <!-- template-placeholder-only:end -->",
+        "    <ItemGroup>keep</ItemGroup>",
+        "</Project>",
+        "",
+    ].join("\r\n");
+
+    // Act
+    const stripped = stripTemplateOnlyBlocks(text);
+
+    // Assert
+    assert.equal(
+        stripped,
+        "<Project>\r\n    <ItemGroup>keep</ItemGroup>\r\n</Project>\r\n",
     );
 });
 
@@ -258,6 +302,75 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
     }
 });
 
+test("runDevSetupCli_Success_ReportsStepsRunsCommandsAndWritesEnv", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        dirs: ["/repo/scripts"],
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            calls: fake.calls,
+            makeDirs: fake.makeDirs,
+            stdout: fake.stdout.join(""),
+            stderr: fake.stderr.join(""),
+        },
+        {
+            code: 0,
+            calls: [
+                {
+                    command: "dotnet",
+                    args: ["--version"],
+                    options: { cwd: "/repo", env: {} },
+                },
+                {
+                    command: "/usr/bin/node",
+                    args: ["--version"],
+                    options: { cwd: "/repo", env: {} },
+                },
+                {
+                    command: "dotnet",
+                    args: ["tool", "restore"],
+                    options: { cwd: "/repo", env: {}, stream: true },
+                },
+                {
+                    command: "npm",
+                    args: ["ci", "--no-audit", "--no-fund"],
+                    options: { cwd: "/repo", env: {}, stream: true },
+                },
+                {
+                    command: "git",
+                    args: ["config", "core.hooksPath", "/repo/.githooks"],
+                    options: { cwd: "/repo", env: {} },
+                },
+            ],
+            makeDirs: ["/repo"],
+            stdout:
+                "\n==> Checking dev dependencies...\n" +
+                "ok   git\n" +
+                "ok   shellcheck (script linting)\n" +
+                "ok   dotnet SDK 10.0.100\n" +
+                "ok   node v26.0.0\n" +
+                "ok   npm\n" +
+                "\n==> Restoring local .NET tools (roslyn-language-server, dotnet-stryker)...\n" +
+                "\n==> Installing Node dev dependencies (npm ci)...\n" +
+                "\n==> Installing git hooks (core.hooksPath)...\n" +
+                "     hooks installed at /repo/.githooks\n" +
+                "\n==> Setting up environment overrides (.env)...\n" +
+                "     created .env from .env.example\n" +
+                "     loaded: FORMAT_ANALYZER_SEVERITY=warn\n" +
+                "\n==> Dev setup complete. Run ./scripts/verify.sh to confirm the toolchain.\n",
+            stderr: "",
+        },
+    );
+});
+
 // Why use real-filesystem here: executable bits are filesystem metadata; a temporary fixture proves the setup step restores them.
 test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
     // Arrange
@@ -355,6 +468,7 @@ interface FakeEnvironment {
     readonly removed: string[];
     readonly renamed: Array<readonly [string, string]>;
     readonly chmods: Array<readonly [string, number]>;
+    readonly makeDirs: string[];
     readonly calls: RecordedCommand[];
 }
 
@@ -368,6 +482,7 @@ function createFakeEnvironment(
     const removed: string[] = [];
     const renamed: Array<readonly [string, string]> = [];
     const chmods: Array<readonly [string, number]> = [];
+    const makeDirs: string[] = [];
     const calls: RecordedCommand[] = [];
     const stdout: string[] = [];
     const stderr: string[] = [];
@@ -474,6 +589,7 @@ function createFakeEnvironment(
             chmods.push([path, mode]);
         },
         makeDirectory: (path) => {
+            makeDirs.push(path);
             addParents(path);
             dirs.add(path);
         },
@@ -533,6 +649,7 @@ function createFakeEnvironment(
         removed,
         renamed,
         chmods,
+        makeDirs,
         calls,
     };
 }
@@ -555,8 +672,32 @@ test("runDevSetupCli_Help_PrintsUsageWithoutRunningCommands", () => {
 
     // Assert
     assert.deepEqual(
-        { code, usage: fake.stdout.join("").startsWith("Usage:") },
-        { code: 0, usage: true },
+        { code, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            usage:
+                "Usage: ./scripts/dev-setup.sh [project-name]\n" +
+                "  [project-name]  Rename the template placeholder, then set up dependencies, hooks, and .env.\n",
+        },
+    );
+});
+
+test("runDevSetupCli_ShortHelp_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = createFakeEnvironment();
+
+    // Act
+    const code = runDevSetupCli(fake.env, ["-h"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            usage:
+                "Usage: ./scripts/dev-setup.sh [project-name]\n" +
+                "  [project-name]  Rename the template placeholder, then set up dependencies, hooks, and .env.\n",
+        },
     );
 });
 
@@ -648,6 +789,8 @@ test("renameProject_PlaceholderPathsAndContents_RenamesFilesAndSkipsSelfBinaryPl
             binaryUnchanged: fake.files.has("/repo/bin.dat"),
             notes: fake.files.get("/repo/notes.txt"),
             readme: fake.files.get("/repo/README.md"),
+            stdout: fake.stdout.join(""),
+            stderr: fake.stderr.join(""),
         },
         {
             code: 0,
@@ -657,11 +800,15 @@ test("renameProject_PlaceholderPathsAndContents_RenamesFilesAndSkipsSelfBinaryPl
             binaryUnchanged: true,
             notes: "no placeholder",
             readme: "# MyApp\n\n## Next\n\nkeep\n",
+            stdout:
+                `\n==> Renaming placeholder '${PLACEHOLDER}' to 'MyApp'...\n` +
+                `     renamed ${PLACEHOLDER} to MyApp\n`,
+            stderr: "",
         },
     );
 });
 
-test("renameProject_NoReadme_StillRenamesPlaceholderContent", () => {
+test("renameProject_NoReadme_StillRenamesPlaceholderContentWithoutUnchangedPathRenames", () => {
     // Arrange
     const fake = createFakeEnvironment({
         files: { "/repo/note.txt": `hello ${PLACEHOLDER}` },
@@ -672,15 +819,17 @@ test("renameProject_NoReadme_StillRenamesPlaceholderContent", () => {
 
     // Assert
     assert.deepEqual(
-        { code, note: fake.files.get("/repo/note.txt") },
-        { code: 0, note: "hello MyApp" },
+        { code, note: fake.files.get("/repo/note.txt"), renamed: fake.renamed },
+        { code: 0, note: "hello MyApp", renamed: [] },
     );
 });
 
-test("renameProject_PlaceholderInPathOnly_RenamesFileWithoutContentChange", () => {
+test("renameProject_PlaceholderInNestedPathOnly_RenamesFileWithoutContentChange", () => {
     // Arrange
     const fake = createFakeEnvironment({
-        files: { [`/repo/${PLACEHOLDER}.keep`]: "nothing to replace" },
+        files: {
+            [`/repo/src/${PLACEHOLDER}.keep`]: "nothing to replace",
+        },
     });
 
     // Act
@@ -690,14 +839,129 @@ test("renameProject_PlaceholderInPathOnly_RenamesFileWithoutContentChange", () =
     assert.deepEqual(
         {
             code,
-            renamed: fake.files.has("/repo/MyApp.keep"),
-            content: fake.files.get("/repo/MyApp.keep"),
+            renamed: fake.files.has("/repo/src/MyApp.keep"),
+            content: fake.files.get("/repo/src/MyApp.keep"),
         },
         { code: 0, renamed: true, content: "nothing to replace" },
     );
 });
 
-test("renameProject_StaleArtifacts_RemovesNonNestedArtifactsOnly", () => {
+test("renameProject_BinaryFileBeforePlaceholderContent_RenamesWithoutError", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: {
+            "/repo/a.bin": null,
+            "/repo/note.txt": PLACEHOLDER,
+        },
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            binary: fake.files.get("/repo/a.bin"),
+            note: fake.files.get("/repo/note.txt"),
+        },
+        { code: 0, binary: null, note: "MyApp" },
+    );
+});
+
+test("renameProject_ExcludedDirectories_AreSkippedBeforeStaleCleanup", () => {
+    // Arrange
+    const preserved = [".git", ".dotnet", ".config", "node_modules"];
+    const stale = [
+        "bin",
+        "obj",
+        "TestResults",
+        "TestResult",
+        ".mutation-testing",
+    ];
+    const files: Record<string, string | null> = {
+        "/repo/note.txt": PLACEHOLDER,
+    };
+    for (const directory of [...preserved, ...stale]) {
+        files[`/repo/${directory}/${PLACEHOLDER}.keep`] = PLACEHOLDER;
+    }
+    const fake = createFakeEnvironment({ files });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            preserved: Object.fromEntries(
+                preserved.map((directory) => [
+                    directory,
+                    fake.files.get(`/repo/${directory}/${PLACEHOLDER}.keep`),
+                ]),
+            ),
+            renamedExcludedPaths: fake.renamed.filter(([source, destination]) =>
+                [...preserved, ...stale].some(
+                    (directory) =>
+                        source.startsWith(`/repo/${directory}/`) ||
+                        destination.startsWith(`/repo/${directory}/`),
+                ),
+            ),
+            removed: [...fake.removed].sort(),
+        },
+        {
+            code: 0,
+            preserved: Object.fromEntries(
+                preserved.map((directory) => [directory, PLACEHOLDER]),
+            ),
+            renamedExcludedPaths: [],
+            removed: stale.map((directory) => `/repo/${directory}`).sort(),
+        },
+    );
+});
+
+test("renameProject_SingleCharacterDirectory_RenamesNestedFile", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: { [`/repo/a/${PLACEHOLDER}.txt`]: "content" },
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            renamed: fake.files.has("/repo/a/MyApp.txt"),
+            content: fake.files.get("/repo/a/MyApp.txt"),
+        },
+        { code: 0, renamed: true, content: "content" },
+    );
+});
+
+test("renameProject_NestedPlaceholderDirectories_RenamesDeepestFirst", () => {
+    // Arrange
+    const nestedFile = `/repo/${PLACEHOLDER}/${PLACEHOLDER}/${PLACEHOLDER}.txt`;
+    const fake = createFakeEnvironment({
+        files: { [nestedFile]: PLACEHOLDER },
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            nested: fake.files.get("/repo/MyApp/MyApp/MyApp.txt"),
+            oldPresent: fake.files.has(nestedFile),
+        },
+        { code: 0, nested: "MyApp", oldPresent: false },
+    );
+});
+
+test("renameProject_StaleArtifacts_RemovesEveryStaleDirectoryAndPrunesNested", () => {
     // Arrange
     const fake = createFakeEnvironment({
         files: {
@@ -709,6 +973,10 @@ test("renameProject_StaleArtifacts_RemovesNonNestedArtifactsOnly", () => {
             "/repo/TestResults",
             "/repo/TestResults/TestResult",
             "/repo/src/bin",
+            "/repo/src/obj",
+            "/repo/TestResult",
+            "/repo/CodeCoverage",
+            "/repo/.mutation-testing",
         ],
     });
 
@@ -717,13 +985,39 @@ test("renameProject_StaleArtifacts_RemovesNonNestedArtifactsOnly", () => {
 
     // Assert
     assert.deepEqual(
+        { code, removed: [...fake.removed].sort() },
         {
-            code,
-            removed: [...fake.removed].sort((left, right) =>
-                left < right ? -1 : 1,
-            ),
+            code: 0,
+            removed: [
+                "/repo/.mutation-testing",
+                "/repo/CodeCoverage",
+                "/repo/TestResult",
+                "/repo/TestResults",
+                "/repo/src/bin",
+                "/repo/src/obj",
+            ],
         },
-        { code: 0, removed: ["/repo/TestResults", "/repo/src/bin"] },
+    );
+});
+
+test("renameProject_StaleArtifactsInExcludedWalkDirs_AreNotRemoved", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: { "/repo/note.txt": PLACEHOLDER },
+        dirs: [
+            "/repo/.git/bin",
+            "/repo/node_modules/obj",
+            "/repo/src/CodeCoverage",
+        ],
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        { code, removed: fake.removed },
+        { code: 0, removed: ["/repo/src/CodeCoverage"] },
     );
 });
 
@@ -829,14 +1123,20 @@ test("runDevSetupCli_MissingShellcheckNoApt_ContinuesWithWarning", () => {
     );
 });
 
-test("runDevSetupCli_MissingShellcheckUpdateFails_ContinuesWithWarning", () => {
+test("runDevSetupCli_MissingShellcheckUpdateFails_SkipsInstallAndWarns", () => {
     // Arrange
+    const aptCalls: string[][] = [];
     const fake = createFakeEnvironment({
         files: successFiles(),
         tools: { shellcheck: null },
         runner: (command, args) => {
-            if (args.includes("update")) {
-                return { status: 1, stdout: "", stderr: "" };
+            if (command === "sudo" || command === "apt-get") {
+                aptCalls.push([command, ...args]);
+                return {
+                    status: args.includes("update") ? 1 : 0,
+                    stdout: "",
+                    stderr: "",
+                };
             }
             if (args[0] === "--version") {
                 return {
@@ -858,9 +1158,18 @@ test("runDevSetupCli_MissingShellcheckUpdateFails_ContinuesWithWarning", () => {
     assert.deepEqual(
         {
             code,
-            aptCalled: fake.stdout.join("").includes("Installing shellcheck"),
+            aptCalls,
+            installed: fake.stdout.join("").includes("installed via apt-get"),
+            warn: fake.stderr
+                .join("")
+                .includes("Could not install shellcheck automatically"),
         },
-        { code: 0, aptCalled: true },
+        {
+            code: 0,
+            aptCalls: [["sudo", "apt-get", "update"]],
+            installed: false,
+            warn: true,
+        },
     );
 });
 
@@ -899,6 +1208,95 @@ test("runDevSetupCli_ShellcheckRootInstallFails_ContinuesWithWarning", () => {
                 .includes("Could not install shellcheck automatically"),
         },
         { code: 0, warn: true },
+    );
+});
+
+test("runDevSetupCli_MissingShellcheckNonRoot_UsesSudoAptGet", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { shellcheck: null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            calls: fake.calls
+                .filter((call) => call.command === "sudo")
+                .map(({ command, args, options }) => ({
+                    command,
+                    args,
+                    options,
+                })),
+            installing: fake.stdout
+                .join("")
+                .includes("\n==> Installing shellcheck via apt-get...\n"),
+            installed: fake.stdout
+                .join("")
+                .includes("ok   shellcheck (installed via apt-get)"),
+        },
+        {
+            code: 0,
+            calls: [
+                {
+                    command: "sudo",
+                    args: ["apt-get", "update"],
+                    options: undefined,
+                },
+                {
+                    command: "sudo",
+                    args: ["apt-get", "install", "-y", "shellcheck"],
+                    options: { stream: true },
+                },
+            ],
+            installing: true,
+            installed: true,
+        },
+    );
+});
+
+test("runDevSetupCli_MissingShellcheckRoot_UsesAptGetDirectly", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { shellcheck: null },
+        isRoot: true,
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            calls: fake.calls
+                .filter((call) => call.command === "apt-get")
+                .map(({ command, args, options }) => ({
+                    command,
+                    args,
+                    options,
+                })),
+        },
+        {
+            code: 0,
+            calls: [
+                {
+                    command: "apt-get",
+                    args: ["update"],
+                    options: undefined,
+                },
+                {
+                    command: "apt-get",
+                    args: ["install", "-y", "shellcheck"],
+                    options: { stream: true },
+                },
+            ],
+        },
     );
 });
 
@@ -1014,8 +1412,13 @@ test("runDevSetupCli_MissingNpm_FailsDependencyCheck", () => {
 
     // Assert
     assert.deepEqual(
-        { code, error: fake.stderr.join("").includes("npm is required") },
-        { code: 1, error: true },
+        { code, error: fake.stderr.join("") },
+        {
+            code: 1,
+            error:
+                "ERROR: npm is required to install Node dev dependencies. " +
+                "Install it with Node.js 26+ and re-run this script.\n",
+        },
     );
 });
 
@@ -1132,6 +1535,37 @@ test("runDevSetupCli_UnparsableNodeVersion_FailsDependencyCheck", () => {
     );
 });
 
+test("runDevSetupCli_NodeVersionWithLeadingText_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "node v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            error: fake.stderr.join("").includes("found node v26.0.0"),
+        },
+        { code: 1, error: true },
+    );
+});
+
 test("runDevSetupCli_NodeVersionCommandFails_FailsDependencyCheck", () => {
     // Arrange
     const fake = createFakeEnvironment({
@@ -1172,8 +1606,14 @@ test("runDevSetupCli_DotnetRootMissingRuntime_Warns", () => {
 
     // Assert
     assert.deepEqual(
-        { code, warn: fake.stderr.join("").includes("DOTNET_ROOT") },
-        { code: 0, warn: true },
+        { code, error: fake.stderr.join("") },
+        {
+            code: 0,
+            error:
+                "WARN: DOTNET_ROOT is set to '/missing-dotnet' but no .NET runtime is installed there;\n" +
+                "WARN: apphost tools (roslyn-language-server) will fail to launch. Unset it or point it\n" +
+                "WARN: at your .NET install (e.g. /usr/lib/dotnet), then re-run this script.\n",
+        },
     );
 });
 

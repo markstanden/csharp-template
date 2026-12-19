@@ -80,6 +80,8 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
             commands: fake.calls.map((call) =>
                 `${call.command} ${call.args.join(" ")}`.trim(),
             ),
+            options: fake.calls.map((call) => call.options),
+            stdout: fake.stdout,
         },
         {
             code: 0,
@@ -91,6 +93,16 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
                 "dotnet build App.slnx --verbosity quiet",
                 "dotnet test --solution App.slnx --no-build --verbosity minimal",
             ],
+            options: Array.from({ length: 6 }, () => ({
+                cwd: "/repo",
+                env: {},
+                stream: true,
+            })),
+            stdout: [
+                "Running shellcheck...\n",
+                "Running script tests...\n",
+                "All verification checks passed.\n",
+            ],
         },
     );
 });
@@ -101,6 +113,24 @@ test("runVerifyCli_Help_PrintsUsageWithoutRunningCommands", () => {
 
     // Act
     const code = runVerifyCli(fake.environment, ["--help"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            calls: 0,
+            usage: "Usage: ./scripts/verify.sh\n",
+        },
+    );
+});
+
+test("runVerifyCli_ShortHelp_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = fakeEnvironment();
+
+    // Act
+    const code = runVerifyCli(fake.environment, ["-h"]);
 
     // Assert
     assert.deepEqual(

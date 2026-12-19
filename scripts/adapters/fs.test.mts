@@ -5,8 +5,10 @@ import {
     mkdtempSync,
     mkdirSync,
     readFileSync,
+    realpathSync,
     rmSync,
     statSync,
+    symlinkSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -213,6 +215,20 @@ test("removePath_DirectoryTree_RemovesIt", () => {
     }
 });
 
+// Why use real-filesystem here: removing a missing path is a filesystem edge; the adapter must not throw.
+test("removePath_MissingPath_IsIgnored", () => {
+    // Arrange
+    const root = mkdtempSync(join(tmpdir(), "fs-adapter-"));
+    try {
+        const missing = join(root, "missing");
+
+        // Act & Assert
+        assert.doesNotThrow(() => removePath(missing));
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 // Why use real-filesystem here: permission bits are filesystem metadata; the temporary fixture proves the mode change.
 test("chmodPath_File_SetsRequestedExecutableBits", () => {
     // Arrange
@@ -244,7 +260,30 @@ test("realPath_PathWithParentSegment_ReturnsCanonicalPath", () => {
         const resolved = realPath(join(nested, ".."));
 
         // Assert
-        assert.equal(resolved, realPath(root));
+        assert.equal(resolved, realpathSync(root));
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+// Why use real-filesystem here: realpath resolves real symlink targets; the temporary fixture proves the canonical target path.
+test("realPath_SymlinkedDirectory_ReturnsCanonicalTarget", () => {
+    // Arrange
+    const root = mkdtempSync(join(realpathSync(tmpdir()), "fs-adapter-"));
+    try {
+        const target = join(root, "target");
+        const link = join(root, "link");
+        mkdirSync(target);
+        symlinkSync(target, link);
+
+        // Act
+        const resolved = realPath(link);
+
+        // Assert
+        assert.deepEqual(
+            { resolved, sameAsLink: resolved === link },
+            { resolved: target, sameAsLink: false },
+        );
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

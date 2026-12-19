@@ -230,6 +230,10 @@ function renamePath(
     );
 }
 
+function pathDepth(path: string): number {
+    return path.split("/").length;
+}
+
 function renameRepositoryPaths(
     environment: DevSetupEnvironment,
     name: string,
@@ -239,7 +243,7 @@ function renameRepositoryPaths(
         renamePath(environment, file, name);
     }
     const directories = [...initial.dirs].sort(
-        (left, right) => right.split("/").length - left.split("/").length,
+        (left, right) => pathDepth(right) - pathDepth(left),
     );
     for (const directory of directories) {
         renamePath(environment, directory, name);

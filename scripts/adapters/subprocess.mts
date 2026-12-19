@@ -17,7 +17,7 @@ export function createCommandRunner(): CommandRunner {
         const result = spawnSync(command, [...args], {
             cwd: options.cwd,
             env: options.env,
-            stdio: options.stream === true ? "inherit" : "pipe",
+            stdio: options.stream === true ? "inherit" : undefined,
             encoding: "utf8",
         });
         const status = normaliseExitStatus(result.status);

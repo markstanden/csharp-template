@@ -8,6 +8,7 @@ import type {
 } from "./command.mts";
 import {
     runDotnetFormatCli,
+    SOLUTION_NAME,
     type DotnetFormatEnvironment,
 } from "./dotnet-format.mts";
 
@@ -67,7 +68,12 @@ test("runDotnetFormatCli_Verify_RunsWhitespaceAnalyzersAndBuild", () => {
 
     // Assert
     assert.deepEqual(
-        { code, commands: fake.calls.map((call) => call.args) },
+        {
+            code,
+            commands: fake.calls.map((call) => call.args),
+            options: fake.calls.map((call) => call.options),
+            stdout: fake.stdout,
+        },
         {
             code: 0,
             commands: [
@@ -90,6 +96,18 @@ test("runDotnetFormatCli_Verify_RunsWhitespaceAnalyzersAndBuild", () => {
                     "normal",
                 ],
                 ["build", "App.slnx", "--no-restore", "--verbosity", "quiet"],
+            ],
+            options: Array.from({ length: 3 }, () => ({
+                cwd: "/repo",
+                env: { FORMAT_ANALYZER_SEVERITY: "error" },
+                stream: true,
+            })),
+            stdout: [
+                "Verifying dotnet format (whitespace + analyzers, no changes allowed)...\n",
+                "Formatting whitespace...\n",
+                "Formatting analyzers...\n",
+                "Verifying code style via build (EditorConfig errors)...\n",
+                "Format verification passed.\n",
             ],
         },
     );
@@ -115,6 +133,31 @@ test("runDotnetFormatCli_Help_PrintsUsageWithoutRunningCommands", () => {
     );
 });
 
+test("SOLUTION_NAME_CanonicalTemplate_NamesTheSlnxSolution", () => {
+    // Act & Assert
+    assert.equal(SOLUTION_NAME, "__dotnet_template__.slnx");
+});
+
+test("runDotnetFormatCli_ShortHelp_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = fakeEnvironment();
+
+    // Act
+    const code = runDotnetFormatCli(fake.environment, ["-h"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            calls: 0,
+            usage:
+                "Usage: ./scripts/dotnet-format.sh\n" +
+                "Set FORMAT_APPLY=1 to apply formatting instead of verifying.\n",
+        },
+    );
+});
+
 test("runDotnetFormatCli_Apply_RunsFormatWithoutVerifyFlags", () => {
     // Arrange
     const fake = fakeEnvironment({ env: { FORMAT_APPLY: "1" } });
@@ -124,7 +167,11 @@ test("runDotnetFormatCli_Apply_RunsFormatWithoutVerifyFlags", () => {
 
     // Assert
     assert.deepEqual(
-        { code, commands: fake.calls.map((call) => call.args) },
+        {
+            code,
+            commands: fake.calls.map((call) => call.args),
+            stdout: fake.stdout,
+        },
         {
             code: 0,
             commands: [
@@ -138,6 +185,12 @@ test("runDotnetFormatCli_Apply_RunsFormatWithoutVerifyFlags", () => {
                     "--verbosity",
                     "normal",
                 ],
+            ],
+            stdout: [
+                "Applying dotnet format (whitespace + analyzers)...\n",
+                "Formatting whitespace...\n",
+                "Formatting analyzers...\n",
+                "Format applied.\n",
             ],
         },
     );

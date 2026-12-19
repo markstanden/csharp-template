@@ -3,7 +3,9 @@
 export default {
     testRunner: "tap",
     tap: {
-        testFiles: ["scripts/core/*.test.mts", "scripts/adapters/*.test.mts"],
+        // Adapter tests first: an adapter import crash is caught by its direct
+        // adapter test before downstream property tests fail at module load.
+        testFiles: ["scripts/adapters/*.test.mts", "scripts/core/*.test.mts"],
     },
     mutate: [
         "scripts/core/**/*.mts",

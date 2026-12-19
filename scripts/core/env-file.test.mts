@@ -44,6 +44,25 @@ test("parseEnvFile_CommentsBlanksAndQuotes_AreNormalised", () => {
     });
 });
 
+test("parseEnvFile_ValueEndingInQuoteWithoutLeadingQuote_IsPreserved", () => {
+    // Arrange
+    const text = [
+        'TRAILING_DOUBLE=value"',
+        "TRAILING_SINGLE=value'",
+        'STARTS_DOUBLE="value',
+    ].join("\n");
+
+    // Act
+    const parsed = parseEnvFile(text);
+
+    // Assert
+    assert.deepEqual(parsed, {
+        TRAILING_DOUBLE: 'value"',
+        TRAILING_SINGLE: "value'",
+        STARTS_DOUBLE: '"value',
+    });
+});
+
 test("envOrDefault_EmptyOrMissingKey_UsesFallback", () => {
     // Arrange
     const env = { EMPTY: "", PRESENT: "value" };

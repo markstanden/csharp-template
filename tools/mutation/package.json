@@ -1,0 +1,15 @@
+{
+    "name": "__dotnet_template__-mutation",
+    "private": true,
+    "description": "Isolated StrykerJS audit tool for the script tooling (own lockfile and TypeScript pin)",
+    "scripts": {
+        "mutation:scripts:dry": "cd ../.. && tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs --dryRunOnly",
+        "mutation:scripts": "cd ../.. && tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs",
+        "mutation:baseline": "cd ../.. && node scripts/lib/mutation-report.mts"
+    },
+    "devDependencies": {
+        "@stryker-mutator/core": "10.1.1",
+        "@stryker-mutator/tap-runner": "10.1.1",
+        "typescript": "5.9.3"
+    }
+}

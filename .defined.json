@@ -4,12 +4,40 @@
         "editorconfig",
         "gitattributes",
         "dotnetProps",
+        "tsconfig",
         "agentsBlock",
         "workflow"
     ],
+    "dotnet": {
+        "testProjects": [
+            "tests/__dotnet_template__.Adapters.Tests/__dotnet_template__.Adapters.Tests.csproj",
+            "tests/__dotnet_template__.Architecture.Tests/__dotnet_template__.Architecture.Tests.csproj",
+            "tests/__dotnet_template__.Core.Tests/__dotnet_template__.Core.Tests.csproj"
+        ]
+    },
     "coverage": {
+        "node": {
+            "command": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'",
+            "minimums": {
+                "line": 100,
+                "branch": 100,
+                "function": 100
+            },
+            "fileMinimums": {
+                "line": 100,
+                "branch": 100,
+                "function": 100
+            },
+            "source": ["scripts/core/**/*.mts", "scripts/adapters/**/*.mts"],
+            "exclude": ["**/*.test.mts"],
+            "satisfies": {
+                "package": "",
+                "check": "tests"
+            }
+        },
         "dotnet": {
-            "command": "mkdir -p TestResults && dotnet test --project tests/__dotnet_template__.Core.Tests/__dotnet_template__.Core.Tests.csproj --coverage --coverage-output-format cobertura --coverage-output \"$(pwd)/TestResults/coverage.cobertura.xml\"",
+            "command": "rm -rf TestResults && dotnet test --solution __dotnet_template__.slnx --coverage --coverage-output-format cobertura",
+            "reports": ["TestResults/*.cobertura.xml"],
             "minimums": {
                 "line": 100,
                 "branch": 100
@@ -20,5 +48,58 @@
             },
             "source": ["src/**/*.cs"]
         }
+    },
+    "node": {
+        "packages": [
+            {
+                "dir": "",
+                "checks": [
+                    {
+                        "name": "tests",
+                        "command": "node --test 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'"
+                    }
+                ]
+            },
+            {
+                "dir": "tools/mutation",
+                "install": false,
+                "checks": [
+                    {
+                        "name": "config",
+                        "command": "node verify-config.mjs"
+                    }
+                ]
+            }
+        ]
+    },
+    "purity": {
+        "pureModules": [
+            "scripts/core/clean.mts",
+            "scripts/core/command.mts",
+            "scripts/core/dev-setup.mts",
+            "scripts/core/dotnet-format.mts",
+            "scripts/core/env-file.mts",
+            "scripts/core/mutation.mts",
+            "scripts/core/mutation-report.mts",
+            "scripts/core/paths.mts",
+            "scripts/core/property-seed.mts",
+            "scripts/core/tool-bin.mts",
+            "scripts/core/tree.mts",
+            "scripts/core/verify.mts"
+        ],
+        "effects": {
+            "scope": ["scripts/**"],
+            "allow": {
+                "scripts/adapters/env.mts": ["env"],
+                "scripts/adapters/fs.mts": ["fs"],
+                "scripts/adapters/main-module.mts": ["fs"],
+                "scripts/adapters/process.mts": ["process"],
+                "scripts/adapters/random.mts": ["random"],
+                "scripts/adapters/subprocess.mts": ["subprocess"]
+            }
+        },
+        "boundaries": [
+            { "from": ["scripts/core/**"], "allow": ["scripts/core/**"] }
+        ]
     }
 }

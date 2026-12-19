@@ -1,5 +1,4 @@
-import { accessSync, constants, statSync } from "node:fs";
-import { join } from "node:path";
+import { joinPath } from "./paths.mts";
 
 /**
  * Find an executable on a PATH-like string.
@@ -18,28 +17,10 @@ export function findExecutable(
         if (directory === "") {
             continue;
         }
-        const candidate = join(directory, name);
+        const candidate = joinPath(directory, name);
         if (isExecutable(candidate)) {
             return candidate;
         }
     }
     return null;
-}
-
-/**
- * Check whether a real filesystem path is an executable regular file.
- *
- * @param candidate The absolute candidate path.
- * @returns True when the file exists and is executable.
- */
-export function isExecutableFile(candidate: string): boolean {
-    try {
-        if (!statSync(candidate).isFile()) {
-            return false;
-        }
-        accessSync(candidate, constants.X_OK);
-        return true;
-    } catch {
-        return false;
-    }
 }

@@ -1,5 +1,3 @@
-import { spawnSync } from "node:child_process";
-
 /** One command result with captured output. */
 export interface CommandResult {
     /** Process exit status, or 127 when the command could not start. */
@@ -28,26 +26,11 @@ export type CommandRunner = (
 ) => CommandResult;
 
 /**
- * Build the real command runner backed by `spawnSync`.
+ * Normalise a child process exit status to a numeric code.
  *
- * @returns A runner that executes commands in the real process environment.
+ * @param status The status reported by the child process, or null when absent.
+ * @returns The status, or 1 when the child did not report one.
  */
-export function createCommandRunner(): CommandRunner {
-    return (command, args, options = {}) => {
-        const result = spawnSync(command, [...args], {
-            cwd: options.cwd,
-            env: options.env,
-            stdio: options.stream === true ? "inherit" : "pipe",
-            encoding: "utf8",
-        });
-        const status = result.status ?? 1;
-        return {
-            status,
-            stdout: typeof result.stdout === "string" ? result.stdout : "",
-            stderr:
-                typeof result.stderr === "string"
-                    ? result.stderr
-                    : (result.error?.message ?? ""),
-        };
-    };
+export function normaliseExitStatus(status: number | null): number {
+    return status ?? 1;
 }

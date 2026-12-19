@@ -1,0 +1,1297 @@
+import assert from "node:assert/strict";
+import {
+    chmodSync,
+    existsSync,
+    mkdtempSync,
+    mkdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import {
+    chmodPath,
+    copyFile,
+    fileExists,
+    listDirectory,
+    makeDirectory,
+    readTextFile,
+    readTextIfText,
+    removePath,
+    renamePath,
+    writeTextFile,
+} from "../adapters/fs.mts";
+import {
+    parseDevSetupArgs,
+    PLACEHOLDER,
+    projectNameError,
+    renameProject,
+    runDevSetupCli,
+    stripTemplateOnlyBlocks,
+    stripTemplateReadmeSection,
+    type DevSetupEnvironment,
+    type FileSystemPort,
+} from "./dev-setup.mts";
+import type { CommandOptions, CommandRunner } from "./command.mts";
+
+const fsPort: FileSystemPort = {
+    readTextFile,
+    readTextIfText,
+    writeTextFile,
+    exists: fileExists,
+    listDirectory,
+    rename: renamePath,
+    remove: removePath,
+    chmod: chmodPath,
+    makeDirectory,
+    copyFile,
+};
+
+function environment(root: string): {
+    env: DevSetupEnvironment;
+    stdout: string[];
+    stderr: string[];
+} {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    return {
+        stdout,
+        stderr,
+        env: {
+            root,
+            env: {},
+            runner: () => ({ status: 0, stdout: "", stderr: "" }),
+            findTool: () => null,
+            isRoot: false,
+            fs: fsPort,
+            stdout: { write: (chunk) => stdout.push(chunk) },
+            stderr: { write: (chunk) => stderr.push(chunk) },
+        },
+    };
+}
+
+test("parseDevSetupArgs_HelpAndExtraArguments_AreClassified", () => {
+    // Arrange
+    const cases = [
+        { args: ["--help"], kind: "help" },
+        { args: ["MyApp"], kind: "run" },
+        { args: [], kind: "run" },
+        { args: ["A", "B"], kind: "error" },
+    ];
+
+    // Act
+    const kinds = cases.map(({ args }) => parseDevSetupArgs(args).kind);
+
+    // Assert
+    assert.deepEqual(
+        kinds,
+        cases.map(({ kind }) => kind),
+    );
+});
+
+test("projectNameError_InvalidCharacters_ReportsAnError", () => {
+    // Arrange
+    const valid = projectNameError("MyApp");
+    const invalid = projectNameError("my-app");
+
+    // Act & Assert
+    assert.deepEqual(
+        { valid, invalidIsNull: invalid === null },
+        { valid: null, invalidIsNull: false },
+    );
+});
+
+test("stripTemplateReadmeSection_TemplateSection_IsRemovedAndNextKept", () => {
+    // Arrange
+    const readme = [
+        "# Title",
+        "",
+        "## Creating a new project from this template",
+        "",
+        "instructions",
+        "",
+        "## Development workflow",
+        "",
+        "kept",
+    ].join("\n");
+
+    // Act
+    const stripped = stripTemplateReadmeSection(readme);
+
+    // Assert
+    assert.equal(
+        stripped,
+        "# Title\n\n## Development workflow\n\nkept",
+        stripped,
+    );
+});
+
+test("stripTemplateOnlyBlocks_MarkedAllowance_IsRemovedAndNeighboursKept", () => {
+    // Arrange
+    const text = [
+        "<Project>",
+        "    <!-- template-placeholder-only:start -->",
+        "    <PropertyGroup>allow</PropertyGroup>",
+        "    <!-- template-placeholder-only:end -->",
+        "    <ItemGroup>keep</ItemGroup>",
+        "</Project>",
+        "",
+    ].join("\n");
+
+    // Act
+    const stripped = stripTemplateOnlyBlocks(text);
+
+    // Assert
+    assert.equal(
+        stripped,
+        "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
+        stripped,
+    );
+});
+
+// Why use real-filesystem here: the rename step is filesystem work; a temporary fixture proves paths and contents both rewrite and self is excluded.
+test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
+    // Arrange
+    const root = mkdtempSync(join(tmpdir(), "dev-setup-"));
+    try {
+        mkdirSync(join(root, "src", `${PLACEHOLDER}.Core`), {
+            recursive: true,
+        });
+        mkdirSync(join(root, "scripts", "core"), { recursive: true });
+        writeFileSync(
+            join(
+                root,
+                "src",
+                `${PLACEHOLDER}.Core`,
+                `${PLACEHOLDER}.Core.csproj`,
+            ),
+            `<Project>${PLACEHOLDER}</Project>`,
+        );
+        writeFileSync(
+            join(root, "scripts", "core", "dev-setup.mts"),
+            `export const PLACEHOLDER = "${PLACEHOLDER}";`,
+        );
+        const markerTestSource = [
+            "const fixture = [",
+            "    '    <!-- template-placeholder-only:start -->',",
+            "    '    <PropertyGroup>allow</PropertyGroup>',",
+            "    '    <!-- template-placeholder-only:end -->',",
+            "].join('\\n');",
+            "",
+        ].join("\n");
+        writeFileSync(
+            join(root, "scripts", "core", "dev-setup.test.mts"),
+            markerTestSource,
+        );
+        const notesSource =
+            "literal <!-- template-placeholder-only:start -->\nstill here\nliteral <!-- template-placeholder-only:end -->\n";
+        writeFileSync(join(root, "notes.txt"), notesSource);
+        writeFileSync(
+            join(root, "README.md"),
+            `# \`${PLACEHOLDER}\`\n\n## Creating a new project from this template\n\nremove me\n\n## Next\n\nkeep\n`,
+        );
+        writeFileSync(
+            join(root, "Directory.Build.targets"),
+            [
+                "<Project>",
+                "    <!-- template-placeholder-only:start -->",
+                `    <PropertyGroup Condition="'$(MSBuildProjectName)' == '${PLACEHOLDER}.Core'">allow</PropertyGroup>`,
+                "    <!-- template-placeholder-only:end -->",
+                "    <ItemGroup>keep</ItemGroup>",
+                "</Project>",
+                "",
+            ].join("\n"),
+        );
+        mkdirSync(join(root, "bin"), { recursive: true });
+        writeFileSync(join(root, "bin", "stale.dll"), "old");
+        const fake = environment(root);
+
+        // Act
+        const code = renameProject(fake.env, "MyApp");
+
+        // Assert
+        assert.deepEqual(
+            {
+                code,
+                projectExists: existsSync(
+                    join(root, "src", "MyApp.Core", "MyApp.Core.csproj"),
+                ),
+                content: readFileSync(
+                    join(root, "src", "MyApp.Core", "MyApp.Core.csproj"),
+                    "utf8",
+                ),
+                selfUntouched: readFileSync(
+                    join(root, "scripts", "core", "dev-setup.mts"),
+                    "utf8",
+                ),
+                readme: readFileSync(join(root, "README.md"), "utf8"),
+                testFixtureUntouched: readFileSync(
+                    join(root, "scripts", "core", "dev-setup.test.mts"),
+                    "utf8",
+                ),
+                notesUntouched: readFileSync(join(root, "notes.txt"), "utf8"),
+                targets: readFileSync(
+                    join(root, "Directory.Build.targets"),
+                    "utf8",
+                ),
+                staleArtifactsGone: !existsSync(join(root, "bin")),
+            },
+            {
+                code: 0,
+                projectExists: true,
+                content: "<Project>MyApp</Project>",
+                selfUntouched: `export const PLACEHOLDER = "${PLACEHOLDER}";`,
+                readme: "# `MyApp`\n\n## Next\n\nkeep\n",
+                testFixtureUntouched: markerTestSource,
+                notesUntouched: notesSource,
+                targets:
+                    "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
+                staleArtifactsGone: true,
+            },
+        );
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+// Why use real-filesystem here: executable bits are filesystem metadata; a temporary fixture proves the setup step restores them.
+test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
+    // Arrange
+    const root = mkdtempSync(join(tmpdir(), "dev-setup-"));
+    try {
+        mkdirSync(join(root, "scripts", "lib"), { recursive: true });
+        mkdirSync(join(root, "tools", "mutation"), { recursive: true });
+        mkdirSync(join(root, ".githooks"), { recursive: true });
+        writeFileSync(
+            join(root, ".env.example"),
+            "FORMAT_ANALYZER_SEVERITY=warn\n",
+        );
+        const wrappers = [
+            join(root, "scripts", "verify.sh"),
+            join(root, "tools", "mutation", "run.sh"),
+            join(root, ".githooks", "pre-commit"),
+        ];
+        for (const wrapper of wrappers) {
+            writeFileSync(wrapper, "#!/usr/bin/env bash\n");
+            chmodSync(wrapper, 0o600);
+        }
+        const fake = environment(root);
+        const env: DevSetupEnvironment = {
+            ...fake.env,
+            findTool: () => "/usr/bin/tool",
+            runner: (command: string, args: readonly string[]) => ({
+                status: 0,
+                stdout:
+                    command === "dotnet" && args[0] === "--version"
+                        ? "10.0.100\n"
+                        : "v26.0.0\n",
+                stderr: "",
+            }),
+        };
+
+        // Act
+        const code = runDevSetupCli(env);
+
+        // Assert
+        assert.deepEqual(
+            {
+                code,
+                modes: wrappers.map(
+                    (wrapper) => statSync(wrapper).mode & 0o111,
+                ),
+            },
+            { code: 0, modes: [0o111, 0o111, 0o111] },
+        );
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("renameProject_InvalidName_DoesNotTouchTheTree", () => {
+    // Arrange
+    const root = mkdtempSync(join(tmpdir(), "dev-setup-"));
+    try {
+        writeFileSync(join(root, "keep.txt"), PLACEHOLDER);
+        const fake = environment(root);
+
+        // Act
+        const code = renameProject(fake.env, "bad-name");
+
+        // Assert
+        assert.deepEqual(
+            { code, unchanged: readFileSync(join(root, "keep.txt"), "utf8") },
+            { code: 1, unchanged: PLACEHOLDER },
+        );
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+interface FakeEnvironmentOptions {
+    readonly files?: Record<string, string | null>;
+    readonly dirs?: readonly string[];
+    readonly env?: NodeJS.ProcessEnv;
+    readonly tools?: Record<string, string | null>;
+    readonly runner?: CommandRunner;
+    readonly isRoot?: boolean;
+}
+
+interface RecordedCommand {
+    readonly command: string;
+    readonly args: readonly string[];
+    readonly options?: CommandOptions;
+}
+
+interface FakeEnvironment {
+    readonly env: DevSetupEnvironment;
+    readonly stdout: string[];
+    readonly stderr: string[];
+    readonly files: Map<string, string | null>;
+    readonly dirs: Set<string>;
+    readonly removed: string[];
+    readonly renamed: Array<readonly [string, string]>;
+    readonly chmods: Array<readonly [string, number]>;
+    readonly calls: RecordedCommand[];
+}
+
+function createFakeEnvironment(
+    options: FakeEnvironmentOptions = {},
+): FakeEnvironment {
+    const files = new Map<string, string | null>(
+        Object.entries(options.files ?? {}),
+    );
+    const dirs = new Set<string>(["/repo", ...(options.dirs ?? [])]);
+    const removed: string[] = [];
+    const renamed: Array<readonly [string, string]> = [];
+    const chmods: Array<readonly [string, number]> = [];
+    const calls: RecordedCommand[] = [];
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const addParents = (path: string): void => {
+        const lastSeparator = path.lastIndexOf("/");
+        const directory =
+            lastSeparator <= 0 ? "" : path.slice(0, lastSeparator);
+        let current = "";
+        for (const segment of directory.split("/")) {
+            if (segment === "") {
+                continue;
+            }
+            current = current === "" ? `/${segment}` : `${current}/${segment}`;
+            dirs.add(current);
+        }
+    };
+    for (const path of files.keys()) {
+        addParents(path);
+    }
+    for (const dir of options.dirs ?? []) {
+        addParents(dir);
+    }
+    const port: FileSystemPort = {
+        readTextFile: (path) => {
+            const value = files.get(path);
+            if (value === undefined || value === null) {
+                throw new Error(`missing text file ${path}`);
+            }
+            return value;
+        },
+        readTextIfText: (path) => {
+            if (!files.has(path)) {
+                throw new Error(`missing file ${path}`);
+            }
+            return files.get(path) ?? null;
+        },
+        writeTextFile: (path, contents) => {
+            addParents(path);
+            files.set(path, contents);
+        },
+        exists: (path) => files.has(path) || dirs.has(path),
+        listDirectory: (path) => {
+            const names = new Set<string>();
+            for (const entry of [...dirs, ...files.keys()]) {
+                if (!entry.startsWith(`${path}/`)) {
+                    continue;
+                }
+                const rest = entry.slice(path.length + 1);
+                if (rest === "" || rest.includes("/")) {
+                    continue;
+                }
+                names.add(rest);
+            }
+            return [...names]
+                .sort((left, right) => left.localeCompare(right))
+                .map((name) => {
+                    const full = `${path}/${name}`;
+                    return {
+                        name,
+                        isDirectory: () => dirs.has(full),
+                        isFile: () => files.has(full),
+                    };
+                });
+        },
+        rename: (source, destination) => {
+            renamed.push([source, destination]);
+            if (files.has(source)) {
+                const value = files.get(source);
+                files.delete(source);
+                addParents(destination);
+                files.set(destination, value ?? null);
+            }
+            for (const dir of [...dirs]) {
+                if (dir === source || dir.startsWith(`${source}/`)) {
+                    dirs.delete(dir);
+                    dirs.add(destination + dir.slice(source.length));
+                    for (const file of [...files.keys()]) {
+                        if (file.startsWith(`${dir}/`)) {
+                            const value = files.get(file);
+                            files.delete(file);
+                            files.set(
+                                destination + file.slice(source.length),
+                                value ?? null,
+                            );
+                        }
+                    }
+                }
+            }
+        },
+        remove: (path) => {
+            removed.push(path);
+            for (const entry of [...files.keys()]) {
+                if (entry === path || entry.startsWith(`${path}/`)) {
+                    files.delete(entry);
+                }
+            }
+            for (const dir of [...dirs]) {
+                if (dir === path || dir.startsWith(`${path}/`)) {
+                    dirs.delete(dir);
+                }
+            }
+        },
+        chmod: (path, mode) => {
+            chmods.push([path, mode]);
+        },
+        makeDirectory: (path) => {
+            addParents(path);
+            dirs.add(path);
+        },
+        copyFile: (source, destination) => {
+            if (!files.has(source)) {
+                throw new Error(`missing source ${source}`);
+            }
+            const value = files.get(source);
+            addParents(destination);
+            files.set(destination, value ?? null);
+        },
+    };
+    const defaultTools = [
+        "git",
+        "shellcheck",
+        "dotnet",
+        "node",
+        "npm",
+        "apt-get",
+    ];
+    const findTool = (name: string): string | null => {
+        if (options.tools !== undefined && name in options.tools) {
+            return options.tools[name] ?? null;
+        }
+        return defaultTools.includes(name) ? `/usr/bin/${name}` : null;
+    };
+    const runner: CommandRunner =
+        options.runner ??
+        ((command, args, options) => {
+            calls.push({ command, args, options });
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        });
+    return {
+        env: {
+            root: "/repo",
+            env: options.env ?? {},
+            runner,
+            findTool,
+            isRoot: options.isRoot ?? false,
+            fs: port,
+            stdout: { write: (chunk) => stdout.push(chunk) },
+            stderr: { write: (chunk) => stderr.push(chunk) },
+        },
+        stdout,
+        stderr,
+        files,
+        dirs,
+        removed,
+        renamed,
+        chmods,
+        calls,
+    };
+}
+
+function successFiles(
+    extra: Record<string, string | null> = {},
+): Record<string, string | null> {
+    return {
+        "/repo/.env.example": "FORMAT_ANALYZER_SEVERITY=warn\n",
+        ...extra,
+    };
+}
+
+test("runDevSetupCli_Help_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = createFakeEnvironment();
+
+    // Act
+    const code = runDevSetupCli(fake.env, ["--help"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, usage: fake.stdout.join("").startsWith("Usage:") },
+        { code: 0, usage: true },
+    );
+});
+
+test("runDevSetupCli_ExtraArguments_ReportsUsageError", () => {
+    // Arrange
+    const fake = createFakeEnvironment();
+
+    // Act
+    const code = runDevSetupCli(fake.env, ["A", "B"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("") },
+        {
+            code: 1,
+            error: "ERROR: Usage: ./scripts/dev-setup.sh [project-name]\n",
+        },
+    );
+});
+
+test("runDevSetupCli_InvalidProjectName_StopsBeforeDependencyChecks", () => {
+    // Arrange
+    const fake = createFakeEnvironment();
+
+    // Act
+    const code = runDevSetupCli(fake.env, ["bad-name"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("Invalid project name") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_SelfOnlyPlaceholder_WarnsNotPascalAndNotFound", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles({
+            "/repo/scripts/core/dev-setup.mts": `export const PLACEHOLDER = "${PLACEHOLDER}";`,
+        }),
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env, ["myApp"]);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            pascalWarn: fake.stderr.join("").includes("not PascalCase"),
+            notFoundWarn: fake.stderr
+                .join("")
+                .includes(`Placeholder '${PLACEHOLDER}' was not found`),
+            renamed: fake.renamed.length,
+        },
+        { code: 0, pascalWarn: true, notFoundWarn: true, renamed: 0 },
+    );
+});
+
+test("renameProject_PlaceholderPathsAndContents_RenamesFilesAndSkipsSelfBinaryPlain", () => {
+    // Arrange
+    const selfSource = `export const PLACEHOLDER = "${PLACEHOLDER}";`;
+    const fake = createFakeEnvironment({
+        files: {
+            "/repo/scripts/core/dev-setup.mts": selfSource,
+            [`/repo/${PLACEHOLDER}.txt`]: "root file",
+            [`/repo/src/${PLACEHOLDER}.Core/${PLACEHOLDER}.Core.csproj`]: `<Project>${PLACEHOLDER}</Project>`,
+            "/repo/bin.dat": null,
+            "/repo/notes.txt": "no placeholder",
+            "/repo/README.md": `# ${PLACEHOLDER}\n\n## Creating a new project from this template\n\nremove\n\n## Next\n\nkeep\n`,
+        },
+        dirs: [
+            "/repo/scripts/core",
+            "/repo/src",
+            `/repo/src/${PLACEHOLDER}.Core`,
+        ],
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            renamedRoot: fake.files.has("/repo/MyApp.txt"),
+            csproj: fake.files.get("/repo/src/MyApp.Core/MyApp.Core.csproj"),
+            self: fake.files.get("/repo/scripts/core/dev-setup.mts"),
+            binaryUnchanged: fake.files.has("/repo/bin.dat"),
+            notes: fake.files.get("/repo/notes.txt"),
+            readme: fake.files.get("/repo/README.md"),
+        },
+        {
+            code: 0,
+            renamedRoot: true,
+            csproj: "<Project>MyApp</Project>",
+            self: selfSource,
+            binaryUnchanged: true,
+            notes: "no placeholder",
+            readme: "# MyApp\n\n## Next\n\nkeep\n",
+        },
+    );
+});
+
+test("renameProject_NoReadme_StillRenamesPlaceholderContent", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: { "/repo/note.txt": `hello ${PLACEHOLDER}` },
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        { code, note: fake.files.get("/repo/note.txt") },
+        { code: 0, note: "hello MyApp" },
+    );
+});
+
+test("renameProject_PlaceholderInPathOnly_RenamesFileWithoutContentChange", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: { [`/repo/${PLACEHOLDER}.keep`]: "nothing to replace" },
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            renamed: fake.files.has("/repo/MyApp.keep"),
+            content: fake.files.get("/repo/MyApp.keep"),
+        },
+        { code: 0, renamed: true, content: "nothing to replace" },
+    );
+});
+
+test("renameProject_StaleArtifacts_RemovesNonNestedArtifactsOnly", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: {
+            "/repo/note.txt": PLACEHOLDER,
+            "/repo/obj": "not a directory",
+        },
+        dirs: [
+            "/repo/scripts",
+            "/repo/TestResults",
+            "/repo/TestResults/TestResult",
+            "/repo/src/bin",
+        ],
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            removed: [...fake.removed].sort((left, right) =>
+                left < right ? -1 : 1,
+            ),
+        },
+        { code: 0, removed: ["/repo/TestResults", "/repo/src/bin"] },
+    );
+});
+
+test("runDevSetupCli_PlaceholderPresentWithoutName_WarnsAndCompletes", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles({ "/repo/note.txt": PLACEHOLDER }),
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            warn: fake.stderr.join("").includes("placeholder is still present"),
+            complete: fake.stdout.join("").includes("Dev setup complete"),
+        },
+        { code: 0, warn: true, complete: true },
+    );
+});
+
+test("runDevSetupCli_ExistingEnvAndNonScriptEntries_ReportsWarnFallback", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: { "/repo/.env": "# empty\n", "/repo/scripts/clean.mts": "" },
+        dirs: ["/repo/scripts"],
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            existing: fake.stdout.join("").includes(".env already exists"),
+            loaded: fake.stdout
+                .join("")
+                .includes("FORMAT_ANALYZER_SEVERITY=warn"),
+        },
+        { code: 0, existing: true, loaded: true },
+    );
+});
+
+test("runDevSetupCli_ChmodsOnlyShellScriptsAndSkipsAbsentHookAndRunner", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles({
+            "/repo/scripts/verify.sh": "#!/bin/sh\n",
+            "/repo/scripts/clean.mts": "// script\n",
+        }),
+        dirs: ["/repo/scripts"],
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, chmods: fake.chmods },
+        { code: 0, chmods: [["/repo/scripts/verify.sh", 0o755]] },
+    );
+});
+
+test("runDevSetupCli_MissingGit_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { git: null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("git is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_MissingShellcheckNoApt_ContinuesWithWarning", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { shellcheck: null, "apt-get": null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            warn: fake.stderr
+                .join("")
+                .includes("Could not install shellcheck automatically"),
+        },
+        { code: 0, warn: true },
+    );
+});
+
+test("runDevSetupCli_MissingShellcheckUpdateFails_ContinuesWithWarning", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { shellcheck: null },
+        runner: (command, args) => {
+            if (args.includes("update")) {
+                return { status: 1, stdout: "", stderr: "" };
+            }
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            aptCalled: fake.stdout.join("").includes("Installing shellcheck"),
+        },
+        { code: 0, aptCalled: true },
+    );
+});
+
+test("runDevSetupCli_ShellcheckRootInstallFails_ContinuesWithWarning", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { shellcheck: null },
+        isRoot: true,
+        runner: (command, args) => {
+            if (args.includes("install")) {
+                return { status: 1, stdout: "", stderr: "" };
+            }
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            warn: fake.stderr
+                .join("")
+                .includes("Could not install shellcheck automatically"),
+        },
+        { code: 0, warn: true },
+    );
+});
+
+test("runDevSetupCli_ShellcheckRootInstallSucceeds_ReportsInstalled", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { shellcheck: null },
+        isRoot: true,
+        runner: (command, args) => {
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            installed: fake.stdout
+                .join("")
+                .includes("ok   shellcheck (installed via apt-get)"),
+        },
+        { code: 0, installed: true },
+    );
+});
+
+test("runDevSetupCli_BadDotnetVersion_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "9.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("targets .NET 10.x") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_MissingDotnet_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { dotnet: null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            error: fake.stderr.join("").includes(".NET SDK is not installed"),
+        },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_MissingNode_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { node: null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("Node 26+ is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_MissingNpm_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { npm: null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("npm is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_Run_InstallsNodeDependenciesWithNpmCi", () => {
+    // Arrange
+    const fake = createFakeEnvironment({ files: successFiles() });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            npmCalls: fake.calls.filter((call) => call.command === "npm"),
+        },
+        {
+            code: 0,
+            npmCalls: [
+                {
+                    command: "npm",
+                    args: ["ci", "--no-audit", "--no-fund"],
+                    options: { cwd: "/repo", env: {}, stream: true },
+                },
+            ],
+        },
+    );
+});
+
+test("runDevSetupCli_DotnetVersionCommandFails_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (command === "dotnet" && args[0] === "--version") {
+                return { status: 1, stdout: "10.0.100\n", stderr: "" };
+            }
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("Found .NET SDK") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_OldNodeVersion_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v22.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("Node 26+ is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_UnparsableNodeVersion_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "unknown\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("Node 26+ is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_NodeVersionCommandFails_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (args[0] === "--version") {
+                return {
+                    status: command.includes("node") ? 1 : 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("Node 26+ is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_DotnetRootMissingRuntime_Warns", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        env: { DOTNET_ROOT: "/missing-dotnet" },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, warn: fake.stderr.join("").includes("DOTNET_ROOT") },
+        { code: 0, warn: true },
+    );
+});
+
+test("runDevSetupCli_DotnetRootEmpty_DoesNotWarn", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        env: { DOTNET_ROOT: "" },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, stderr: fake.stderr.join("") },
+        { code: 0, stderr: "" },
+    );
+});
+
+test("runDevSetupCli_DotnetRootWithRuntime_DoesNotWarn", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        dirs: ["/valid-dotnet/shared/Microsoft.NETCore.App"],
+        env: { DOTNET_ROOT: "/valid-dotnet" },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, stderr: fake.stderr.join("") },
+        { code: 0, stderr: "" },
+    );
+});
+
+test("runDevSetupCli_RestoreToolsFailure_ReturnsStatus", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (command === "dotnet" && args[0] === "tool") {
+                return { status: 3, stdout: "", stderr: "" };
+            }
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.equal(code, 3);
+});
+
+test("runDevSetupCli_HooksFailure_ReturnsStatus", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (command === "git") {
+                return { status: 4, stdout: "", stderr: "" };
+            }
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.equal(code, 4);
+});
+
+test("runDevSetupCli_NodeDependencyInstallFailure_ReturnsStatus", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        runner: (command, args) => {
+            if (command === "npm") {
+                return { status: 5, stdout: "", stderr: "" };
+            }
+            if (args[0] === "--version") {
+                return {
+                    status: 0,
+                    stdout: command.includes("node")
+                        ? "v26.0.0\n"
+                        : "10.0.100\n",
+                    stderr: "",
+                };
+            }
+            return { status: 0, stdout: "", stderr: "" };
+        },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.equal(code, 5);
+});

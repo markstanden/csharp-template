@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runMutationCli, type MutationEnvironment } from "./mutation.mts";
 import type {
     CommandOptions,
     CommandResult,
     CommandRunner,
-} from "./runner.mts";
+} from "./command.mts";
+import { runMutationCli, type MutationEnvironment } from "./mutation.mts";
 
 interface RecordedCall {
     readonly command: string;
@@ -42,9 +42,20 @@ function fakeEnvironment({
         stderr,
         environment: {
             root: "/repo",
-            testProjectDir: "/repo/tests/App.Tests",
-            configPath: "/repo/tools/mutation/stryker-config.json",
-            outputDir: "/repo/.mutation-testing",
+            targets: [
+                {
+                    name: "Core",
+                    testProjectDir: "/repo/tests/App.Core.Tests",
+                    configPath: "/repo/tools/mutation/stryker-core.json",
+                    outputDir: "/repo/.mutation-testing/core",
+                },
+                {
+                    name: "Adapters",
+                    testProjectDir: "/repo/tests/App.Adapters.Tests",
+                    configPath: "/repo/tools/mutation/stryker-adapters.json",
+                    outputDir: "/repo/.mutation-testing/adapters",
+                },
+            ],
             env: { PATH: "/usr/bin" },
             runner,
             stdout: { write: (chunk) => stdout.push(chunk) },
@@ -53,7 +64,7 @@ function fakeEnvironment({
     };
 }
 
-test("runMutationCli_Run_RestoresToolsThenRunsStrykerUnderMtp", () => {
+test("runMutationCli_Run_RestoresToolsThenRunsEveryTargetUnderItsTestProject", () => {
     // Arrange
     const fake = fakeEnvironment();
 
@@ -68,8 +79,8 @@ test("runMutationCli_Run_RestoresToolsThenRunsStrykerUnderMtp", () => {
         {
             code,
             commands: fake.calls.map((call) => call.args),
-            strykerEnv: fake.calls[1]?.options?.env,
-            strykerCwd: fake.calls[1]?.options?.cwd,
+            cwds: fake.calls.map((call) => call.options?.cwd),
+            envs: fake.calls.map((call) => call.options?.env),
         },
         {
             code: 0,
@@ -78,15 +89,32 @@ test("runMutationCli_Run_RestoresToolsThenRunsStrykerUnderMtp", () => {
                 [
                     "stryker",
                     "--config-file",
-                    "/repo/tools/mutation/stryker-config.json",
+                    "/repo/tools/mutation/stryker-core.json",
                     "--output",
-                    "/repo/.mutation-testing",
+                    "/repo/.mutation-testing/core",
+                    "--mutation-level",
+                    "Advanced",
+                ],
+                [
+                    "stryker",
+                    "--config-file",
+                    "/repo/tools/mutation/stryker-adapters.json",
+                    "--output",
+                    "/repo/.mutation-testing/adapters",
                     "--mutation-level",
                     "Advanced",
                 ],
             ],
-            strykerEnv: { PATH: "/usr/bin" },
-            strykerCwd: "/repo/tests/App.Tests",
+            cwds: [
+                "/repo",
+                "/repo/tests/App.Core.Tests",
+                "/repo/tests/App.Adapters.Tests",
+            ],
+            envs: [
+                { PATH: "/usr/bin" },
+                { PATH: "/usr/bin" },
+                { PATH: "/usr/bin" },
+            ],
         },
     );
 });
@@ -100,6 +128,17 @@ test("runMutationCli_RestoreFailure_SkipsStryker", () => {
 
     // Assert
     assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 1 });
+});
+
+test("runMutationCli_FirstTargetFailure_StopsBeforeSecondTarget", () => {
+    // Arrange
+    const fake = fakeEnvironment({ failOn: "dotnet stryker" });
+
+    // Act
+    const code = runMutationCli(fake.environment);
+
+    // Assert
+    assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 2 });
 });
 
 test("runMutationCli_Help_PrintsUsageWithoutRunningCommands", () => {

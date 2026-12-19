@@ -5,8 +5,8 @@ import {
     runCleanCli,
     selectCleanTargets,
     type CleanEnvironment,
-    type TreeEntry,
 } from "./clean.mts";
+import type { TreeEntry } from "./tree.mts";
 
 function environment(
     entries: readonly TreeEntry[],
@@ -43,9 +43,19 @@ test("selectCleanTargets_ArtifactDirsAndFiles_AreSelectedAndPruned", () => {
         { path: "src/App/bin/Debug/app.dll", kind: "file" },
         { path: "TestResults", kind: "directory" },
         { path: "TestResults/coverage.cobertura.xml", kind: "file" },
+        { path: "TestResult", kind: "directory" },
+        { path: "CodeCoverage", kind: "directory" },
+        { path: ".mutation-testing", kind: "directory" },
+        {
+            path: ".mutation-testing/scripts-report.json",
+            kind: "file",
+        },
+        { path: "coverage", kind: "directory" },
+        { path: "coverage/lcov.info", kind: "file" },
         { path: "src/App/.msCoverageSourceRootsMapping", kind: "file" },
         { path: "notes.tmp", kind: "file" },
         { path: "TestResult.xml", kind: "file" },
+        { path: "nunit-results.xml", kind: "file" },
         { path: "keep.cs", kind: "file" },
     ];
 
@@ -54,11 +64,48 @@ test("selectCleanTargets_ArtifactDirsAndFiles_AreSelectedAndPruned", () => {
 
     // Assert
     assert.deepEqual(targets, [
+        ".mutation-testing",
+        "CodeCoverage",
+        "coverage",
         "notes.tmp",
+        "nunit-results.xml",
         "src/App/bin",
+        "TestResult",
         "TestResult.xml",
         "TestResults",
     ]);
+});
+
+test("selectCleanTargets_FileDirectoryName_IgnoresNonArtifactDirectory", () => {
+    // Arrange
+    const entries: TreeEntry[] = [
+        { path: "bin", kind: "file" },
+        { path: "obj", kind: "directory" },
+    ];
+
+    // Act
+    const targets = selectCleanTargets(entries);
+
+    // Assert
+    assert.deepEqual(targets, ["obj"]);
+});
+
+test("runCleanCli_Help_PrintsUsageWithoutRemoving", () => {
+    // Arrange
+    const fake = environment([{ path: "bin", kind: "directory" }]);
+
+    // Act
+    const code = runCleanCli(fake.env, ["--help"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, removed: fake.removed, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            removed: [],
+            usage: "Usage: ./scripts/clean.sh [--dry-run]\n",
+        },
+    );
 });
 
 test("runCleanCli_DryRun_ListsWithoutRemoving", () => {
@@ -76,6 +123,20 @@ test("runCleanCli_DryRun_ListsWithoutRemoving", () => {
             removed: [],
             output: "would remove bin\n==> Dry run complete; nothing was removed.\n",
         },
+    );
+});
+
+test("runCleanCli_NothingToClean_ReportsNothingToClean", () => {
+    // Arrange
+    const fake = environment([{ path: "keep.cs", kind: "file" }]);
+
+    // Act
+    const code = runCleanCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, output: fake.stdout.join("") },
+        { code: 0, output: "==> Nothing to clean.\n" },
     );
 });
 

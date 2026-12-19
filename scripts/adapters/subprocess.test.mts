@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createCommandRunner } from "./runner.mts";
+import { createCommandRunner } from "./subprocess.mts";
 
 // Why use process-spawn here: createCommandRunner's contract is executing a real child process; the test uses the current Node binary with no shell.
 test("createCommandRunner_SuccessfulCommand_CapturesOutput", () => {
@@ -50,5 +50,22 @@ test("createCommandRunner_MissingCommand_ReportsFailure", () => {
         result.status === 1 && result.stderr.length > 0,
         true,
         result.stderr,
+    );
+});
+
+// Why use process-spawn here: the streamed path inherits stdio so the captured output is empty; the child exits without printing.
+test("createCommandRunner_StreamedCommand_ReturnsExitStatusWithoutCapturedOutput", () => {
+    // Arrange
+    const runner = createCommandRunner();
+
+    // Act
+    const result = runner(process.execPath, ["-e", "process.exit(0)"], {
+        stream: true,
+    });
+
+    // Assert
+    assert.deepEqual(
+        { status: result.status, stdout: result.stdout },
+        { status: 0, stdout: "" },
     );
 });

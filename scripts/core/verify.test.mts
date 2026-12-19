@@ -5,8 +5,12 @@ import type {
     CommandOptions,
     CommandResult,
     CommandRunner,
-} from "./runner.mts";
-import { runVerifyCli, type VerifyEnvironment } from "./verify.mts";
+} from "./command.mts";
+import {
+    runVerifyCli,
+    shellFilesFor,
+    type VerifyEnvironment,
+} from "./verify.mts";
 
 interface RecordedCall {
     readonly command: string;
@@ -16,9 +20,11 @@ interface RecordedCall {
 
 function fakeEnvironment({
     shellcheck = "/usr/bin/shellcheck",
+    tsc = "/repo/node_modules/.bin/tsc",
     failOn,
 }: {
     shellcheck?: string | null;
+    tsc?: string | null;
     failOn?: string;
 } = {}): {
     environment: VerifyEnvironment;
@@ -53,6 +59,7 @@ function fakeEnvironment({
                 "tools/mutation/run.sh",
             ],
             shellcheck,
+            tsc,
             stdout: { write: (chunk) => stdout.push(chunk) },
             stderr: { write: (chunk) => stderr.push(chunk) },
         },
@@ -78,11 +85,30 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
             code: 0,
             commands: [
                 "/usr/bin/shellcheck scripts/a.sh .githooks/pre-commit tools/mutation/run.sh",
-                "node --test scripts/lib/*.test.mts",
+                "node --test scripts/core/*.test.mts scripts/adapters/*.test.mts",
+                "/repo/node_modules/.bin/tsc --noEmit",
                 "/repo/scripts/dotnet-format.sh",
                 "dotnet build App.slnx --verbosity quiet",
                 "dotnet test --solution App.slnx --no-build --verbosity minimal",
             ],
+        },
+    );
+});
+
+test("runVerifyCli_Help_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = fakeEnvironment();
+
+    // Act
+    const code = runVerifyCli(fake.environment, ["--help"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            calls: 0,
+            usage: "Usage: ./scripts/verify.sh\n",
         },
     );
 });
@@ -105,6 +131,24 @@ test("runVerifyCli_MissingShellcheck_FailsBeforeAnyCommand", () => {
     );
 });
 
+test("runVerifyCli_MissingTypeScript_FailsBeforeAnyCommand", () => {
+    // Arrange
+    const fake = fakeEnvironment({ tsc: null });
+
+    // Act
+    const code = runVerifyCli(fake.environment);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, error: fake.stderr.join("") },
+        {
+            code: 1,
+            calls: 0,
+            error: "TypeScript is required; run npm ci.\n",
+        },
+    );
+});
+
 test("runVerifyCli_BuildFailure_StopsBeforeTests", () => {
     // Arrange
     const fake = fakeEnvironment({ failOn: "dotnet build" });
@@ -113,5 +157,31 @@ test("runVerifyCli_BuildFailure_StopsBeforeTests", () => {
     const code = runVerifyCli(fake.environment);
 
     // Assert
-    assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 4 });
+    assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 5 });
+});
+
+test("shellFilesFor_ScriptNamesAndRunnerFlag_ReturnsTrackedShellList", () => {
+    // Arrange
+    const scriptNames = ["verify.sh", "clean.sh", "clean.mts", "dev-setup.sh"];
+
+    // Act
+    const [withRunner, withoutRunner] = [
+        { scriptNames, mutationRunnerExists: true },
+        { scriptNames: [], mutationRunnerExists: false },
+    ].map((options) => shellFilesFor(options));
+
+    // Assert
+    assert.deepEqual(
+        { withRunner, withoutRunner },
+        {
+            withRunner: [
+                "scripts/clean.sh",
+                "scripts/dev-setup.sh",
+                "scripts/verify.sh",
+                ".githooks/pre-commit",
+                "tools/mutation/run.sh",
+            ],
+            withoutRunner: [".githooks/pre-commit"],
+        },
+    );
 });

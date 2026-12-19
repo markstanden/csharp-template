@@ -27,7 +27,7 @@ public sealed class CoreArchitectureTests
     public void CoreTypes_InCoreAssembly_ReferenceNoForbiddenNamespace(string forbiddenNamespace)
     {
         // Act
-        ArchitectureResult result = Types.InAssembly(CoreAssembly)
+        var result = Types.InAssembly(CoreAssembly)
             .ShouldNot()
             .HaveDependencyOn(forbiddenNamespace)
             .GetResult();
@@ -41,7 +41,7 @@ public sealed class CoreArchitectureTests
     public void CoreTypes_InCoreAssembly_ReferenceNoAdapterTypes()
     {
         // Act
-        ArchitectureResult result = Types.InAssembly(CoreAssembly)
+        var result = Types.InAssembly(CoreAssembly)
             .ShouldNot()
             .HaveDependencyOn(AdaptersNamespace)
             .GetResult();

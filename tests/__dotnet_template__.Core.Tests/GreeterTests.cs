@@ -15,7 +15,7 @@ public sealed class GreeterTests
         Greeter greeter = new(prefix: prefix);
 
         // Act
-        string result = greeter.Greet(name);
+        var result = greeter.Greet(name);
 
         // Assert
         result.ShouldBe($"{prefix}, {name}!");
@@ -37,7 +37,7 @@ public sealed class GreeterTests
         Greeter greeter = new(prefix: prefix);
 
         // Act
-        string result = greeter.Greet(name);
+        var result = greeter.Greet(name);
 
         // Assert
         result.ShouldBe($"{prefix}, {name}!");
@@ -64,7 +64,7 @@ public sealed class GreeterTests
         Action act = () => greeter.Greet(name);
 
         // Assert
-        Exception ex = act.ShouldThrow<Exception>();
+        var ex = act.ShouldThrow<Exception>();
         ex.ShouldBeOfType<ArgumentException>();
         ex.Message.ShouldContain(parameterName);
         ex.Message.ShouldContain("empty string");

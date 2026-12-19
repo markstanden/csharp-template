@@ -4,6 +4,8 @@ using FsCheck;
 using FsCheck.Fluent;
 using FsCheck.Xunit;
 
+#pragma warning disable xUnit1044 // MutationCase carries delegates for fixed in-process canary rows.
+
 namespace __dotnet_template__.Adapters.Tests;
 
 /// <summary>
@@ -21,7 +23,7 @@ public sealed class TextWriterGreetingSinkPropertyTests
     public void Write_ForAnyMessage_WritesMessageFollowedByNewLine(string message)
     {
         // Act
-        bool written = IsWrittenAsLine(
+        var written = IsWrittenAsLine(
             (writer, text) => new TextWriterGreetingSink(writer).Write(text),
             message);
 
@@ -84,7 +86,7 @@ public sealed class TextWriterGreetingSinkPropertyTests
     public void Write_WhenTheImplementationIsMutated_IsFalsified(MutationCase mutation)
     {
         // Act
-        bool verdict = mutation.Judge();
+        var verdict = mutation.Judge();
 
         // Assert
         verdict.ShouldBe(mutation.Expected, mutation.Because);
@@ -119,10 +121,10 @@ public static class MessageArbitraries
     /// </summary>
     public static Arbitrary<string> AnyMessage()
     {
-        Gen<char> character = Gen.Elements(MessageCharacters.ToCharArray());
-        Gen<string> message = from length in Gen.Choose(0, 16)
-                              from characters in Gen.ArrayOf(character, length)
-                              select new string(characters);
+        var character = Gen.Elements(MessageCharacters.ToCharArray());
+        var message = from length in Gen.Choose(0, 16)
+                      from characters in Gen.ArrayOf(character, length)
+                      select new string(characters);
         return Arb.From(message, ShrinkMessage);
     }
 

@@ -65,8 +65,10 @@ function isStrippedToExpected(candidate: MarkedCase): boolean {
  */
 test("stripTemplateOnlyBlocks_ForAnyMarkedText_PreservesUnmarkedLines", () => {
     // Act & Assert
-    fc.assert(fc.property(markedTextArbitrary, isStrippedToExpected), {
-        seed: PROPERTY_SEED,
+    assert.doesNotThrow(() => {
+        fc.assert(fc.property(markedTextArbitrary, isStrippedToExpected), {
+            seed: PROPERTY_SEED,
+        });
     });
 });
 

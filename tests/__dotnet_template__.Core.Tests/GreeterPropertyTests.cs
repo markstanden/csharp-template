@@ -3,6 +3,8 @@ using FsCheck;
 using FsCheck.Fluent;
 using FsCheck.Xunit;
 
+#pragma warning disable xUnit1044 // MutationCase carries delegates for fixed in-process canary rows.
+
 namespace __dotnet_template__.Core.Tests;
 
 /// <summary>
@@ -20,10 +22,10 @@ public sealed class GreeterPropertyTests
     {
         // Arrange
         Greeter greeter = new(prefix: greeting.Prefix);
-        string expected = $"{greeting.Prefix}, {greeting.Name}!";
+        var expected = $"{greeting.Prefix}, {greeting.Name}!";
 
         // Act
-        bool formatted = HasExpectedGreeting(greeter.Greet, greeting.Name, expected);
+        var formatted = HasExpectedGreeting(greeter.Greet, greeting.Name, expected);
 
         // Assert
         formatted.ShouldBeTrue(
@@ -37,7 +39,7 @@ public sealed class GreeterPropertyTests
     public void ValidGreeting_reachesSingleCharacterNames()
     {
         // Act
-        IReadOnlyList<GreetingCase> samples = Gen.Sample(
+        var samples = Gen.Sample(
             GreeterArbitraries.ValidGreeting().Generator,
             200,
             new Rnd(1234567890UL, 987654321UL),
@@ -55,7 +57,7 @@ public sealed class GreeterPropertyTests
     public void ValidGreeting_reachesNonAsciiNames()
     {
         // Act
-        IReadOnlyList<GreetingCase> samples = Gen.Sample(
+        var samples = Gen.Sample(
             GreeterArbitraries.ValidGreeting().Generator,
             200,
             new Rnd(1234567890UL, 987654321UL),
@@ -74,7 +76,7 @@ public sealed class GreeterPropertyTests
     public void ValidGreeting_reachesWhitespaceBearingNames()
     {
         // Act
-        IReadOnlyList<GreetingCase> samples = Gen.Sample(
+        var samples = Gen.Sample(
             GreeterArbitraries.ValidGreeting().Generator,
             200,
             new Rnd(1234567890UL, 987654321UL),
@@ -110,7 +112,7 @@ public sealed class GreeterPropertyTests
     public void Greet_WhenTheImplementationIsMutated_IsFalsified(MutationCase mutation)
     {
         // Act
-        bool verdict = mutation.Judge();
+        var verdict = mutation.Judge();
 
         // Assert
         verdict.ShouldBe(mutation.Expected, mutation.Because);
@@ -145,41 +147,41 @@ public static class GreeterArbitraries
     /// </summary>
     public static Arbitrary<GreetingCase> ValidGreeting()
     {
-        Gen<char> prefixCharacter = Gen.Elements(
+        var prefixCharacter = Gen.Elements(
             [' ', '!', '?', 'H', 'e', 'l', 'o', 'W', 'r', 'd', 'é', '漢']);
-        Gen<string> prefix = Gen.ArrayOf(prefixCharacter)
+        var prefix = Gen.ArrayOf(prefixCharacter)
             .Select(characters => new string(characters));
-        Gen<char> nameCoreCharacter = Gen.Elements(NameCharacters.ToCharArray());
-        Gen<char> nameCharacter = Gen.Elements(
+        var nameCoreCharacter = Gen.Elements(NameCharacters.ToCharArray());
+        var nameCharacter = Gen.Elements(
             (NameCharacters + WhitespaceCharacters).ToCharArray());
-        Gen<string> leadingWhitespace = from length in Gen.Choose(0, 2)
-                                        from characters in Gen.ArrayOf(
-                                            Gen.Elements(WhitespaceCharacters.ToCharArray()),
-                                            length)
-                                        select new string(characters);
-        Gen<string> remainingCharacters = from length in Gen.Choose(0, 8)
-                                          from characters in Gen.ArrayOf(nameCharacter, length)
-                                          select new string(characters);
-        Gen<string> name = from leading in leadingWhitespace
-                           from core in nameCoreCharacter
-                           from rest in remainingCharacters
-                           select $"{leading}{core}{rest}";
-        Gen<GreetingCase> greeting = from generatedPrefix in prefix
-                                     from generatedName in name
-                                     select new GreetingCase(generatedPrefix, generatedName);
+        var leadingWhitespace = from length in Gen.Choose(0, 2)
+                                from characters in Gen.ArrayOf(
+                                    Gen.Elements(WhitespaceCharacters.ToCharArray()),
+                                    length)
+                                select new string(characters);
+        var remainingCharacters = from length in Gen.Choose(0, 8)
+                                  from characters in Gen.ArrayOf(nameCharacter, length)
+                                  select new string(characters);
+        var name = from leading in leadingWhitespace
+                   from core in nameCoreCharacter
+                   from rest in remainingCharacters
+                   select $"{leading}{core}{rest}";
+        var greeting = from generatedPrefix in prefix
+                       from generatedName in name
+                       select new GreetingCase(generatedPrefix, generatedName);
         return Arb.From(greeting, ShrinkGreeting);
     }
 
     /// <summary>Shrinks a greeting toward shorter valid names and an empty prefix.</summary>
     private static IEnumerable<GreetingCase> ShrinkGreeting(GreetingCase greeting)
     {
-        for (int index = 0; index < greeting.Name.Length; index++)
+        for (var index = 0; index < greeting.Name.Length; index++)
         {
             if (greeting.Name.Length == 1)
             {
                 break;
             }
-            string shorter = greeting.Name.Remove(index, 1);
+            var shorter = greeting.Name.Remove(index, 1);
             if (shorter.Any(character => !char.IsWhiteSpace(character)))
             {
                 yield return greeting with { Name = shorter };

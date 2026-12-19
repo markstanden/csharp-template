@@ -66,16 +66,18 @@ const envCaseArbitrary = fc
  */
 test("parseEnvFile_ForAnyValidEntries_RoundTrips", () => {
     // Act & Assert
-    fc.assert(
-        fc.property(envCaseArbitrary, ({ text, expected }) => {
-            // Act
-            const parsed = parseEnvFile(text);
+    assert.doesNotThrow(() => {
+        fc.assert(
+            fc.property(envCaseArbitrary, ({ text, expected }) => {
+                // Act
+                const parsed = parseEnvFile(text);
 
-            // Assert
-            return isSameEntries(parsed, expected);
-        }),
-        { seed: PROPERTY_SEED },
-    );
+                // Assert
+                return isSameEntries(parsed, expected);
+            }),
+            { seed: PROPERTY_SEED },
+        );
+    });
 });
 
 test("envCaseArbitrary_reachesEmptyAndWindowsValues", () => {

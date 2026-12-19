@@ -26,19 +26,21 @@ const overrideSeedArbitrary = fc
  */
 test("resolveSeed_ForAnyOverride_ReturnsOverride", () => {
     // Act & Assert
-    fc.assert(
-        fc.property(overrideSeedArbitrary, (seedText) => {
-            // Act
-            const resolved = resolveSeed({
-                env: { PROPERTY_SEED: seedText, CI: "true" },
-                random: () => 0.5,
-            });
+    assert.doesNotThrow(() => {
+        fc.assert(
+            fc.property(overrideSeedArbitrary, (seedText) => {
+                // Act
+                const resolved = resolveSeed({
+                    env: { PROPERTY_SEED: seedText, CI: "true" },
+                    random: () => 0.5,
+                });
 
-            // Assert
-            return isOverrideSeed(seedText, resolved);
-        }),
-        { seed: PROPERTY_SEED },
-    );
+                // Assert
+                return isOverrideSeed(seedText, resolved);
+            }),
+            { seed: PROPERTY_SEED },
+        );
+    });
 });
 
 test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {

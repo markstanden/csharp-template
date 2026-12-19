@@ -46,6 +46,10 @@ ScaffoldingReadMe.txt
 *.bak
 CodeCoverage/
 
+# Node tooling
+node_modules/
+coverage/
+
 # Mutation testing artefacts (tools/mutation)
 .mutation-testing/
 

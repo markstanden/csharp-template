@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runMutationCli, type MutationEnvironment } from "./mutation.mts";
 import type {
     CommandOptions,
     CommandResult,
     CommandRunner,
-} from "./runner.mts";
+} from "./command.mts";
+import { runMutationCli, type MutationEnvironment } from "./mutation.mts";
 
 interface RecordedCall {
     readonly command: string;

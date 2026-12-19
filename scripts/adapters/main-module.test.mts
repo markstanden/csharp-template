@@ -29,3 +29,14 @@ test("isMainModuleEntry_AnotherModule_ReturnsFalse", () => {
     // Assert
     assert.equal(isMain, false);
 });
+
+test("isMainModuleEntry_MissingEntry_ReturnsFalse", () => {
+    // Act
+    const isMain = isMainModuleEntry(
+        "/definitely/missing/module.mts",
+        import.meta.url,
+    );
+
+    // Assert
+    assert.equal(isMain, false);
+});

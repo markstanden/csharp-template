@@ -1,139 +1,65 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { processEnvironment } from "../adapters/env.mts";
+import {
+    fileExists,
+    isExecutableFile,
+    listDirectory,
+    readTextFile,
+} from "../adapters/fs.mts";
+import { isMainModuleEntry } from "../adapters/main-module.mts";
+import { repoRootFromModule } from "../adapters/paths.mts";
+import {
+    entryArgs,
+    entryPath,
+    setExitCode,
+    writeStderr,
+    writeStdout,
+} from "../adapters/process.mts";
+import { createCommandRunner } from "../adapters/subprocess.mts";
+import { parseEnvFile } from "../core/env-file.mts";
+import { joinPath } from "../core/paths.mts";
+import { findExecutable } from "../core/tool-bin.mts";
+import {
+    runVerifyCli,
+    shellFilesFor,
+    type VerifyEnvironment,
+} from "../core/verify.mts";
 
-import { parseEnvFile } from "./env-file.mts";
-import { isMainModuleEntry } from "./main-module.mts";
-import { createCommandRunner, type CommandRunner } from "./runner.mts";
-import { findExecutable, isExecutableFile } from "./tool-bin.mts";
-
-/** Injected environment for the verify script. */
-export interface VerifyEnvironment {
-    /** Repository root. */
-    readonly root: string;
-    /** Solution file name relative to the root. */
-    readonly solution: string;
-    /** Environment passed to child commands. */
-    readonly env: NodeJS.ProcessEnv;
-    /** Command runner. */
-    readonly runner: CommandRunner;
-    /** Shell scripts checked by shellcheck, relative to the root. */
-    readonly shellFiles: readonly string[];
-    /** Absolute shellcheck path, or null when not installed. */
-    readonly shellcheck: string | null;
-    /** Standard output stream. */
-    readonly stdout: { write: (chunk: string) => void };
-    /** Standard error stream. */
-    readonly stderr: { write: (chunk: string) => void };
-}
-
-/**
- * Run the repository verification script.
- *
- * @param environment The repository, tooling and streams.
- * @param args Optional flags (`--help`).
- * @returns Exit code 0 on success, or the first failing command's status.
- */
-export function runVerifyCli(
-    environment: VerifyEnvironment,
-    args: readonly string[] = [],
-): number {
-    if (args.includes("--help") || args.includes("-h")) {
-        environment.stdout.write("Usage: ./scripts/verify.sh\n");
-        return 0;
-    }
-    if (environment.shellcheck === null) {
-        environment.stderr.write("shellcheck is required but not installed.\n");
-        return 1;
-    }
-
-    const steps: { label: string; command: string; args: readonly string[] }[] =
-        [
-            {
-                label: "Running shellcheck...\n",
-                command: environment.shellcheck,
-                args: [...environment.shellFiles],
-            },
-            {
-                label: "Running script tests...\n",
-                command: "node",
-                args: ["--test", "scripts/lib/*.test.mts"],
-            },
-            {
-                label: "",
-                command: join(environment.root, "scripts/dotnet-format.sh"),
-                args: [],
-            },
-            {
-                label: "",
-                command: "dotnet",
-                args: ["build", environment.solution, "--verbosity", "quiet"],
-            },
-            {
-                label: "",
-                command: "dotnet",
-                args: [
-                    "test",
-                    "--solution",
-                    environment.solution,
-                    "--no-build",
-                    "--verbosity",
-                    "minimal",
-                ],
-            },
-        ];
-
-    for (const step of steps) {
-        if (step.label !== "") {
-            environment.stdout.write(step.label);
-        }
-        const result = environment.runner(step.command, step.args, {
-            cwd: environment.root,
-            env: environment.env,
-            stream: true,
-        });
-        if (result.status !== 0) {
-            return result.status;
-        }
-    }
-    environment.stdout.write("All verification checks passed.\n");
-    return 0;
-}
-
-function createEnvironment(): VerifyEnvironment {
-    const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-    const envFile = join(root, ".env");
-    const fileEnv = existsSync(envFile)
-        ? parseEnvFile(readFileSync(envFile, "utf8"))
+function loadEnvironment(root: string): NodeJS.ProcessEnv {
+    const envPath = joinPath(root, ".env");
+    const fileEnv = fileExists(envPath)
+        ? parseEnvFile(readTextFile(envPath))
         : {};
-    const env = { ...process.env, ...fileEnv };
-    const shellFiles = [
-        ...readdirSync(join(root, "scripts"))
-            .filter((name) => name.endsWith(".sh"))
-            .sort()
-            .map((name) => `scripts/${name}`),
-        ".githooks/pre-commit",
-        ...["tools/mutation/run.sh"].filter((file) =>
-            existsSync(join(root, ...file.split("/"))),
-        ),
-    ];
+    return { ...processEnvironment(), ...fileEnv };
+}
+
+function createEnvironment(metaUrl: string): VerifyEnvironment {
+    const root = repoRootFromModule(metaUrl);
+    const env = loadEnvironment(root);
+    const scriptNames = listDirectory(joinPath(root, "scripts")).map(
+        (entry) => entry.name,
+    );
     return {
         root,
         solution: "__dotnet_template__.slnx",
         env,
         runner: createCommandRunner(),
-        shellFiles,
+        shellFiles: shellFilesFor({
+            scriptNames,
+            mutationRunnerExists: fileExists(
+                joinPath(root, "tools/mutation/run.sh"),
+            ),
+        }),
         shellcheck: findExecutable(
             "shellcheck",
             env.PATH ?? "",
             isExecutableFile,
         ),
-        stdout: process.stdout,
-        stderr: process.stderr,
+        stdout: { write: writeStdout },
+        stderr: { write: writeStderr },
     };
 }
 
-if (isMainModuleEntry(process.argv[1], import.meta.url)) {
-    process.exitCode = runVerifyCli(createEnvironment(), process.argv.slice(2));
+if (isMainModuleEntry(entryPath(), import.meta.url)) {
+    setExitCode(runVerifyCli(createEnvironment(import.meta.url), entryArgs()));
 }

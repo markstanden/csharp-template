@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-    runDotnetFormatCli,
-    type DotnetFormatEnvironment,
-} from "./dotnet-format.mts";
 import type {
     CommandOptions,
     CommandResult,
     CommandRunner,
-} from "./runner.mts";
+} from "./command.mts";
+import {
+    runDotnetFormatCli,
+    type DotnetFormatEnvironment,
+} from "./dotnet-format.mts";
 
 interface RecordedCall {
     readonly command: string;
@@ -95,6 +95,26 @@ test("runDotnetFormatCli_Verify_RunsWhitespaceAnalyzersAndBuild", () => {
     );
 });
 
+test("runDotnetFormatCli_Help_PrintsUsageWithoutRunningCommands", () => {
+    // Arrange
+    const fake = fakeEnvironment();
+
+    // Act
+    const code = runDotnetFormatCli(fake.environment, ["--help"]);
+
+    // Assert
+    assert.deepEqual(
+        { code, calls: fake.calls.length, usage: fake.stdout.join("") },
+        {
+            code: 0,
+            calls: 0,
+            usage:
+                "Usage: ./scripts/dotnet-format.sh\n" +
+                "Set FORMAT_APPLY=1 to apply formatting instead of verifying.\n",
+        },
+    );
+});
+
 test("runDotnetFormatCli_Apply_RunsFormatWithoutVerifyFlags", () => {
     // Arrange
     const fake = fakeEnvironment({ env: { FORMAT_APPLY: "1" } });
@@ -147,4 +167,32 @@ test("runDotnetFormatCli_AnalyzerFailure_StopsBeforeBuild", () => {
 
     // Assert
     assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 2 });
+});
+
+test("runDotnetFormatCli_ApplyAnalyzerFailure_ReturnsStatusWithoutAppliedMessage", () => {
+    // Arrange
+    const fake = fakeEnvironment({
+        env: { FORMAT_APPLY: "1" },
+        failOn: "dotnet format App.slnx analyzers",
+    });
+
+    // Act
+    const code = runDotnetFormatCli(fake.environment);
+
+    // Assert
+    assert.deepEqual(
+        { code, applied: fake.stdout.join("").includes("Format applied.") },
+        { code: 1, applied: false },
+    );
+});
+
+test("runDotnetFormatCli_BuildFailure_ReturnsStatus", () => {
+    // Arrange
+    const fake = fakeEnvironment({ failOn: "dotnet build" });
+
+    // Act
+    const code = runDotnetFormatCli(fake.environment);
+
+    // Assert
+    assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 3 });
 });

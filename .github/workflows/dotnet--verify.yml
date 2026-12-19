@@ -31,5 +31,8 @@ jobs:
             - name: Install shellcheck
               run: sudo apt-get update && sudo apt-get install -y shellcheck
 
+            - name: Install Node dev dependencies
+              run: npm ci --no-audit --no-fund
+
             - name: Verify format, scripts, tests, and coverage
               run: ./scripts/verify.sh

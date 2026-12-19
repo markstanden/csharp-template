@@ -11,6 +11,13 @@ test("parseEnvFile_CommentsBlanksAndQuotes_AreNormalised", () => {
         "FORMAT_ANALYZER_SEVERITY=warn",
         "QUOTED='value'",
         'DOUBLE="other value"',
+        "NO_EQUALS",
+        "=missing-key",
+        'UNCLOSED="value',
+        'SHORT="',
+        "SINGLE='unclosed",
+        "SHORT_SINGLE='",
+        "MISMATCH=\"value'",
     ].join("\n");
 
     // Act
@@ -21,6 +28,11 @@ test("parseEnvFile_CommentsBlanksAndQuotes_AreNormalised", () => {
         FORMAT_ANALYZER_SEVERITY: "warn",
         QUOTED: "value",
         DOUBLE: "other value",
+        UNCLOSED: '"value',
+        SHORT: '"',
+        SINGLE: "'unclosed",
+        SHORT_SINGLE: "'",
+        MISMATCH: "\"value'",
     });
 });
 

@@ -1,0 +1,15 @@
+{
+    "name": "__dotnet_template__",
+    "private": true,
+    "description": "Repository tooling for the template: script tests, typecheck and property tests",
+    "scripts": {
+        "test": "node --test 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'",
+        "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.11",
+        "fast-check": "4.11.0",
+        "typescript": "5.9.3"
+    }
+}

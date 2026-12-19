@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\__dotnet_template__.Core\__dotnet_template__.Core.csproj" />
+  </ItemGroup>
+
+</Project>

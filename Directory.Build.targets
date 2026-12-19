@@ -8,10 +8,17 @@
     <!-- The uninitialised template's placeholder identifiers contain underscores;
          renaming via scripts/dev-setup.sh strips this whole marked block so the
          new project keeps the strict CA1707 floor. -->
-    <PropertyGroup Condition="'$(MSBuildProjectName)' == '__dotnet_template__.Core' or '$(MSBuildProjectName)' == '__dotnet_template__.Core.Tests'">
+    <PropertyGroup Condition="'$(MSBuildProjectName)' == '__dotnet_template__.Core' or '$(MSBuildProjectName)' == '__dotnet_template__.Core.Tests' or '$(MSBuildProjectName)' == '__dotnet_template__.Adapters' or '$(MSBuildProjectName)' == '__dotnet_template__.Adapters.Tests' or '$(MSBuildProjectName)' == '__dotnet_template__.Architecture.Tests'">
         <NoWarn>$(NoWarn);CA1707</NoWarn>
     </PropertyGroup>
     <!-- template-placeholder-only:end -->
+
+    <!-- Production projects ban ambient clock and randomness so the contract is
+         enforced at compile time, not review. -->
+    <ItemGroup Condition="'$(MSBuildProjectName)' == '__dotnet_template__.Core' or '$(MSBuildProjectName)' == '__dotnet_template__.Adapters'">
+        <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    </ItemGroup>
 
     <ItemGroup Label="Internals Visible To Tests">
         <InternalsVisibleTo Include="$(AssemblyName).Tests"/>

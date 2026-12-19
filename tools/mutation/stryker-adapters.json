@@ -1,0 +1,16 @@
+{
+    "stryker-config": {
+        "project": "__dotnet_template__.Adapters.csproj",
+        "mutation-level": "Standard",
+        "mutate": ["**/*.cs"],
+        "test-runner": "mtp",
+        "coverage-analysis": "perTest",
+        "reporters": ["json", "cleartext"],
+        "thresholds": {
+            "high": 100,
+            "low": 0,
+            "break": 0
+        },
+        "concurrency": 4
+    }
+}

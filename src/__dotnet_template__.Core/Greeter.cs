@@ -1,6 +1,18 @@
 namespace __dotnet_template__.Core;
 
 /// <summary>
+/// Receives a formatted greeting line from the application shell.
+/// </summary>
+public interface IGreetingSink
+{
+    /// <summary>
+    /// Writes one formatted greeting line to the sink.
+    /// </summary>
+    /// <param name="message">The greeting line to write.</param>
+    void Write(string message);
+}
+
+/// <summary>
 /// Formats greeting messages with a fixed prefix.
 /// </summary>
 public sealed class Greeter

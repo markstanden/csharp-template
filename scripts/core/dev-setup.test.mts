@@ -127,6 +127,16 @@ test("projectNameError_InvalidCharacters_ReportsAnError", () => {
     );
 });
 
+test("projectNameError_BoundaryNames_AcceptLetterLedWordCharacters", () => {
+    // Act
+    const errors = ["A", "MyApp_2", "a1", "_Name", "1Name", "my-app"].map(
+        (name) => projectNameError(name) === null,
+    );
+
+    // Assert
+    assert.deepEqual(errors, [true, true, true, false, false, false]);
+});
+
 test("stripTemplateReadmeSection_TemplateSection_IsRemovedAndNextKept", () => {
     // Arrange
     const readme = [
@@ -414,10 +424,10 @@ test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
             {
                 code,
                 modes: wrappers.map(
-                    (wrapper) => statSync(wrapper).mode & 0o111,
+                    (wrapper) => statSync(wrapper).mode & 0o777,
                 ),
             },
-            { code: 0, modes: [0o111, 0o111, 0o111] },
+            { code: 0, modes: [0o750, 0o750, 0o750] },
         );
     } finally {
         rmSync(root, { recursive: true, force: true });
@@ -869,6 +879,26 @@ test("renameProject_BinaryFileBeforePlaceholderContent_RenamesWithoutError", () 
     );
 });
 
+test("renameProject_BinaryOnlyRepository_WarnsPlaceholderNotFound", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: { "/repo/a.bin": null },
+    });
+
+    // Act
+    const code = renameProject(fake.env, "MyApp");
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            warn: fake.stderr.join("").includes("was not found"),
+            renamed: fake.renamed,
+        },
+        { code: 0, warn: true, renamed: [] },
+    );
+});
+
 test("renameProject_ExcludedDirectories_AreSkippedBeforeStaleCleanup", () => {
     // Arrange
     const preserved = [".git", ".dotnet", ".config", "node_modules"];
@@ -1080,7 +1110,7 @@ test("runDevSetupCli_ChmodsOnlyShellScriptsAndSkipsAbsentHookAndRunner", () => {
     // Assert
     assert.deepEqual(
         { code, chmods: fake.chmods },
-        { code: 0, chmods: [["/repo/scripts/verify.sh", 0o755]] },
+        { code: 0, chmods: [["/repo/scripts/verify.sh", 0o750]] },
     );
 });
 

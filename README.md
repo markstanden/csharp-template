@@ -68,7 +68,10 @@ environment when OOM or drive-space pressure bites.
 
 The pre-commit hook verifies formatting on every commit. CI runs the managed
 `defined--verify.yml` gate and `dotnet--verify.yml` (`npm ci` + `verify.sh`) on
-push to `main` and on pull requests.
+push to `main` and on pull requests. `sonarqube--scan.yml` runs secretless
+SonarQube Cloud analysis through GitHub OIDC, importing both the .NET and Node
+coverage reports; `.sonarlint/connectedMode.json` binds the IDE to the same
+project (`markstanden_csharp-template`).
 
 ## Layout
 
@@ -93,7 +96,7 @@ push to `main` and on pull requests.
 - `.defined.json` — `defined` gate configuration, purity frontier and coverage
   floors
 - `.githooks/` — git hooks (installed by `dev-setup.sh`)
-- `.github/workflows/` — `defined--verify.yml` (managed) and `dotnet--verify.yml`
+- `.github/workflows/` — `defined--verify.yml` (managed), `dotnet--verify.yml` and `sonarqube--scan.yml`
 
 ## LSP (Roslyn) for AI agents
 

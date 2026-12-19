@@ -1,4 +1,5 @@
 import { joinPath } from "./paths.mts";
+import { compareCodeUnits } from "./ordering.mts";
 import type { CommandRunner } from "./command.mts";
 
 /** Injected environment for the verify script. */
@@ -41,7 +42,7 @@ export function shellFilesFor(options: {
     return [
         ...scriptNames
             .filter((name) => name.endsWith(".sh"))
-            .sort()
+            .sort(compareCodeUnits)
             .map((name) => `scripts/${name}`),
         ".githooks/pre-commit",
         ...(mutationRunnerExists ? ["tools/mutation/run.sh"] : []),

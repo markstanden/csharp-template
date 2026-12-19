@@ -110,7 +110,7 @@ export function parseDevSetupArgs(args: readonly string[]): DevSetupArgs {
  * @returns An error message, or null when valid.
  */
 export function projectNameError(name: string): string | null {
-    if (!/^[A-Za-z][A-Za-z0-9_]*$/u.test(name)) {
+    if (!/^[A-Za-z]\w*$/u.test(name)) {
         return `Invalid project name '${name}'. Use letters, digits, and underscores, starting with a letter.`;
     }
     return null;
@@ -206,7 +206,7 @@ function placeholderRemains(environment: DevSetupEnvironment): boolean {
         const text = environment.fs.readTextIfText(
             joinPath(environment.root, file),
         );
-        return text !== null && text.includes(PLACEHOLDER);
+        return text?.includes(PLACEHOLDER) ?? false;
     });
 }
 
@@ -261,7 +261,7 @@ function replacePlaceholderInContents(
         }
         const absolute = joinPath(environment.root, file);
         const text = environment.fs.readTextIfText(absolute);
-        if (text === null || !text.includes(PLACEHOLDER)) {
+        if (!text?.includes(PLACEHOLDER)) {
             continue;
         }
         const updated = stripTemplateOnlyBlocks(
@@ -537,16 +537,16 @@ function ensureExecutableBits(environment: DevSetupEnvironment): void {
     const scriptsDir = joinPath(environment.root, "scripts");
     for (const entry of environment.fs.listDirectory(scriptsDir)) {
         if (entry.name.endsWith(".sh")) {
-            environment.fs.chmod(joinPath(scriptsDir, entry.name), 0o755);
+            environment.fs.chmod(joinPath(scriptsDir, entry.name), 0o750);
         }
     }
     const hook = joinPath(environment.root, ".githooks/pre-commit");
     if (environment.fs.exists(hook)) {
-        environment.fs.chmod(hook, 0o755);
+        environment.fs.chmod(hook, 0o750);
     }
     const mutationRunner = joinPath(environment.root, "tools/mutation/run.sh");
     if (environment.fs.exists(mutationRunner)) {
-        environment.fs.chmod(mutationRunner, 0o755);
+        environment.fs.chmod(mutationRunner, 0o750);
     }
 }
 

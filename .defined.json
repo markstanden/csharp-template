@@ -81,6 +81,7 @@
             "scripts/core/env-file.mts",
             "scripts/core/mutation.mts",
             "scripts/core/mutation-report.mts",
+            "scripts/core/ordering.mts",
             "scripts/core/paths.mts",
             "scripts/core/property-seed.mts",
             "scripts/core/tool-bin.mts",

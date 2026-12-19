@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-    compareModulePaths,
     renderMutationBaseline,
     type MutationBaselineReports,
     type MutationReport,
@@ -94,22 +93,6 @@ test("renderMutationBaseline_MixedReports_RendersCountsScoresAndModuleTable", ()
             "",
         ].join("\n"),
     );
-});
-
-test("compareModulePaths_OrderedEqualReversed_ReturnsSign", () => {
-    // Act
-    const compared = [
-        Math.sign(
-            compareModulePaths("scripts/core/a.mts", "scripts/core/b.mts"),
-        ),
-        compareModulePaths("scripts/core/a.mts", "scripts/core/a.mts"),
-        Math.sign(
-            compareModulePaths("scripts/core/b.mts", "scripts/core/a.mts"),
-        ),
-    ];
-
-    // Assert
-    assert.deepEqual(compared, [-1, 0, 1]);
 });
 
 test("renderMutationBaseline_UnsortedReportPaths_SortsGroupsAndModulesAlphabetically", () => {

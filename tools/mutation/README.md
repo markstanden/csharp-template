@@ -66,3 +66,5 @@ machine controlled OOM and drive-space pressure by running the TypeScript audit
 inside Docker with memory and CPU limits (for example `--memory=2g --cpus=2`):
 the project mounts read-write, the audit stays isolated from the host's temp
 quota and process count, and the same lockfile runs unchanged.
+
+The current audit baseline is recorded in [`BASELINE.md`](BASELINE.md).

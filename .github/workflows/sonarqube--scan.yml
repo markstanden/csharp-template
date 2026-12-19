@@ -1,0 +1,119 @@
+---
+name: "SonarQube"
+
+# CI-based SonarQube Cloud analysis for the mixed C# + TypeScript project.
+# Authentication is secretless: SonarQube Cloud exchanges the job's GitHub OIDC
+# token for a short-lived project token, so no SONAR_TOKEN secret is stored.
+# The SonarScanner for .NET drives the mixed scan and imports both the .NET
+# SonarQube generic coverage report and the Node LCOV report.
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+concurrency:
+    group: sonarqube-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    scan:
+        name: SonarQube
+        runs-on: ubuntu-26.04
+        timeout-minutes: 20
+        permissions:
+            # Lets the job request the GitHub OIDC identity token exchanged by
+            # SonarSource/sonarqube-auth-action for an ephemeral project token.
+            id-token: write
+            contents: read
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  # Full history so SCM blame and the new-code period work.
+                  fetch-depth: 0
+                  # zizmor (artipacked): leave no credentials in .git/config.
+                  persist-credentials: false
+
+            - name: Setup .NET
+              uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+              with:
+                  dotnet-version: 10.0.x
+
+            - name: Setup Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: "26"
+                  cache: npm
+                  cache-dependency-path: package-lock.json
+
+            - name: Install Node dev dependencies
+              # githubactions:S6505: the lockfile installs no lifecycle scripts,
+              # so the install must not allow any to run.
+              run: npm ci --no-audit --no-fund --ignore-scripts
+
+            - name: Install Sonar tools
+              run: |
+                  set -euo pipefail
+                  dotnet tool install --tool-path .sonar/tools dotnet-sonarscanner --version 12.2.0
+                  dotnet tool install --tool-path .sonar/tools dotnet-reportgenerator-globaltool --version 5.6.3
+
+            - name: Test scripts with coverage
+              # Writes coverage/lcov.info for sonar.javascript.lcov.reportPaths.
+              run: npm run test:coverage
+
+            - name: Authenticate to SonarQube Cloud
+              id: auth
+              uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+              with:
+                  # Do not export the ephemeral token to later third-party
+                  # actions; pass it only to the scanner begin/end steps.
+                  export-env: false
+
+            - name: Begin SonarQube analysis
+              env:
+                  SONAR_TOKEN: ${{ steps.auth.outputs.sonar-token }}
+                  SONAR_ORGANIZATION: ${{ steps.auth.outputs.organization }}
+                  SONAR_PROJECT_KEY: ${{ steps.auth.outputs.project-key }}
+              run: |
+                  set -euo pipefail
+                  .sonar/tools/dotnet-sonarscanner begin \
+                    /k:"${SONAR_PROJECT_KEY}" \
+                    /o:"${SONAR_ORGANIZATION}" \
+                    /d:sonar.token="${SONAR_TOKEN}" \
+                    /d:sonar.projectBaseDir="${GITHUB_WORKSPACE}" \
+                    /d:sonar.scanner.scanAll=true \
+                    /d:sonar.coverageReportPaths=coverage/sonar/SonarQube.xml \
+                    /d:sonar.javascript.lcov.reportPaths=coverage/lcov.info \
+                    /d:sonar.qualitygate.wait=true
+
+            - name: Run .NET tests with coverage
+              run: |
+                  set -euo pipefail
+                  dotnet test --solution __dotnet_template__.slnx \
+                    --coverage --coverage-output-format cobertura \
+                    --results-directory "${GITHUB_WORKSPACE}/TestResults"
+
+            - name: Convert .NET coverage to SonarQube report
+              # Sonar's C# analyzer consumes the generic SonarQube XML, not
+              # Cobertura. reportgenerator merges the three test-project reports
+              # and omits generated obj paths.
+              run: |
+                  set -euo pipefail
+                  .sonar/tools/reportgenerator \
+                    "-reports:${GITHUB_WORKSPACE}/TestResults/*.cobertura.xml" \
+                    "-targetdir:${GITHUB_WORKSPACE}/coverage/sonar" \
+                    "-reporttypes:SonarQube" \
+                    "-filefilters:-**/obj/**"
+
+            - name: End SonarQube analysis
+              env:
+                  SONAR_TOKEN: ${{ steps.auth.outputs.sonar-token }}
+              run: |
+                  set -euo pipefail
+                  .sonar/tools/dotnet-sonarscanner end \
+                    /d:sonar.token="${SONAR_TOKEN}"

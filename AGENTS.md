@@ -136,8 +136,9 @@ mutation:scripts` (StrykerJS, own lockfile) for the script tooling. Do not patch
 5. Run `defined comply` after a coherent set of edits — it repairs and verifies the
    full gate; read the JSON errors rather than re-running tools by hand.
 6. The pre-commit hook re-checks formatting on commit.
-7. CI runs the managed `defined--verify.yml` gate and `dotnet--verify.yml`
-   (`verify.sh`) on push to `main` and on pull requests.
+7. CI runs the managed `defined--verify.yml` gate, `dotnet--verify.yml`
+   (`verify.sh`) and secretless `sonarqube--scan.yml` analysis on push to `main`
+   and on pull requests.
 8. Optionally run `./tools/mutation/run.sh` and/or `npm --prefix tools/mutation run
 mutation:scripts` after significant logic changes and triage survivors; neither
    is ever required for a green gate.

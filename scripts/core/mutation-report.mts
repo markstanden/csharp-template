@@ -1,3 +1,5 @@
+import { compareCodeUnits } from "./ordering.mts";
+
 /** One mutant entry from a Stryker JSON report. */
 export interface MutationReportMutant {
     /** Stryker mutant status such as Killed, Survived or Ignored. */
@@ -123,7 +125,7 @@ function renderTable(
     alignments: readonly ("left" | "right")[],
     rows: readonly (readonly (string | number)[])[],
 ): string[] {
-    const textRows = rows.map((row) => row.map((cell) => String(cell)));
+    const textRows = rows.map((row) => row.map(String));
     const widths = headers.map((header) => header.length);
     for (const row of textRows) {
         row.forEach((cell, index) => {
@@ -185,17 +187,6 @@ function moduleLabel(path: string): string {
 }
 
 /**
- * Compare two module paths in ascending lexical order.
- *
- * @param left The left path.
- * @param right The right path.
- * @returns A negative value when left sorts first, zero when equal, positive otherwise.
- */
-export function compareModulePaths(left: string, right: string): number {
-    return Number(left > right) - Number(left < right);
-}
-
-/**
  * Render the committed mutation baseline from the generated Stryker reports.
  *
  * @param reports The core, adapters and script audit reports.
@@ -250,8 +241,10 @@ export function renderMutationBaseline(
                 mutants: file.mutants,
             };
         })
-        .sort((left, right) => compareModulePaths(left.path, right.path));
-    const groups = [...new Set(moduleRows.map((row) => row.group))].sort();
+        .sort((left, right) => compareCodeUnits(left.path, right.path));
+    const groups = [...new Set(moduleRows.map((row) => row.group))].sort(
+        compareCodeUnits,
+    );
     const moduleTableRows: string[][] = [];
     for (const group of groups) {
         const groupRows = moduleRows.filter((row) => row.group === group);

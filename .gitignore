@@ -50,6 +50,9 @@ CodeCoverage/
 node_modules/
 coverage/
 
+# SonarQube CI scanner tools
+.sonar/
+
 # Mutation testing artefacts (tools/mutation)
 .mutation-testing/
 

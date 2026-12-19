@@ -32,7 +32,9 @@ jobs:
               run: sudo apt-get update && sudo apt-get install -y shellcheck
 
             - name: Install Node dev dependencies
-              run: npm ci --no-audit --no-fund
+              # githubactions:S6505: the lockfile installs no lifecycle
+              # scripts, so the install must not allow any to run.
+              run: npm ci --no-audit --no-fund --ignore-scripts
 
             - name: Verify format, scripts, tests, and coverage
               run: ./scripts/verify.sh

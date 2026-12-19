@@ -25,7 +25,7 @@ the process; those effects live in `../adapters/`.
 - `clean.mts`, `verify.mts`, `dotnet-format.mts`, `mutation.mts` — script
   decisions and CLI orchestrators over injected effects.
 - `dev-setup.mts` — template rename/bootstrap logic and pure helpers.
-- `env-file.mts`, `paths.mts`, `tool-bin.mts`, `tree.mts` — shared pure helpers.
+- `env-file.mts`, `ordering.mts`, `paths.mts`, `tool-bin.mts`, `tree.mts` — shared pure helpers.
 - `command.mts` — command runner port types and exit-status normalisation.
 - `property-seed.mts` — the pure seed decision (`PROPERTY_SEED` override → CI
   pin → local draw); the effectful channel is `../adapters/property-seed.mts`.

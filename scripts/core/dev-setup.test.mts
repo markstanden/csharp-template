@@ -478,7 +478,14 @@ function createFakeEnvironment(
             files.set(destination, value ?? null);
         },
     };
-    const defaultTools = ["git", "shellcheck", "dotnet", "node", "apt-get"];
+    const defaultTools = [
+        "git",
+        "shellcheck",
+        "dotnet",
+        "node",
+        "npm",
+        "apt-get",
+    ];
     const findTool = (name: string): string | null => {
         if (options.tools !== undefined && name in options.tools) {
             return options.tools[name] ?? null;
@@ -981,6 +988,23 @@ test("runDevSetupCli_MissingNode_FailsDependencyCheck", () => {
     // Assert
     assert.deepEqual(
         { code, error: fake.stderr.join("").includes("Node 26+ is required") },
+        { code: 1, error: true },
+    );
+});
+
+test("runDevSetupCli_MissingNpm_FailsDependencyCheck", () => {
+    // Arrange
+    const fake = createFakeEnvironment({
+        files: successFiles(),
+        tools: { npm: null },
+    });
+
+    // Act
+    const code = runDevSetupCli(fake.env);
+
+    // Assert
+    assert.deepEqual(
+        { code, error: fake.stderr.join("").includes("npm is required") },
         { code: 1, error: true },
     );
 });

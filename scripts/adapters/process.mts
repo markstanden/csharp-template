@@ -49,6 +49,5 @@ export function setExitCode(code: number): void {
  * @returns True when the process user id is zero.
  */
 export function isRootUser(): boolean {
-    const getuid = process.getuid as () => number;
-    return getuid() === 0;
+    return typeof process.getuid === "function" && process.getuid() === 0;
 }

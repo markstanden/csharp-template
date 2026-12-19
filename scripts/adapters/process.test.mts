@@ -88,3 +88,24 @@ test("isRootUser_CurrentProcess_ReportsRootState", () => {
     // Assert
     assert.equal(root, (process.getuid as () => number)() === 0);
 });
+
+// Why use ambient-environment here: the adapter reads process.getuid; the test temporarily removes the getter to simulate a platform without it and restores the host value.
+test("isRootUser_MissingGetuid_ReturnsFalse", () => {
+    // Arrange
+    const runtimeProcess = process as unknown as {
+        getuid?: () => number;
+    };
+    const original = runtimeProcess.getuid;
+    delete runtimeProcess.getuid;
+    try {
+        // Act
+        const root = isRootUser();
+
+        // Assert
+        assert.equal(root, false);
+    } finally {
+        if (original !== undefined) {
+            runtimeProcess.getuid = original;
+        }
+    }
+});

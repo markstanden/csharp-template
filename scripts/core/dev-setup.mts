@@ -453,6 +453,18 @@ function checkNode(environment: DevSetupEnvironment): number | null {
     return null;
 }
 
+function checkNpm(environment: DevSetupEnvironment): number | null {
+    if (environment.findTool("npm") === null) {
+        environment.stderr.write(
+            "ERROR: npm is required to install Node dev dependencies. " +
+                "Install it with Node.js 26+ and re-run this script.\n",
+        );
+        return 1;
+    }
+    environment.stdout.write("ok   npm\n");
+    return null;
+}
+
 function warnStaleDotnetRoot(environment: DevSetupEnvironment): void {
     const dotnetRoot = environment.env.DOTNET_ROOT;
     if (dotnetRoot === undefined || dotnetRoot === "") {
@@ -486,6 +498,10 @@ function checkDependencies(environment: DevSetupEnvironment): number | null {
     const nodeStatus = checkNode(environment);
     if (nodeStatus !== null) {
         return nodeStatus;
+    }
+    const npmStatus = checkNpm(environment);
+    if (npmStatus !== null) {
+        return npmStatus;
     }
     warnStaleDotnetRoot(environment);
     return null;

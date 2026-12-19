@@ -36,7 +36,7 @@
             }
         },
         "dotnet": {
-            "command": "dotnet test --solution __dotnet_template__.slnx --coverage --coverage-output-format cobertura",
+            "command": "rm -rf TestResults && dotnet test --solution __dotnet_template__.slnx --coverage --coverage-output-format cobertura",
             "reports": ["TestResults/*.cobertura.xml"],
             "minimums": {
                 "line": 100,

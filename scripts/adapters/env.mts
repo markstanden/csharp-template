@@ -3,6 +3,6 @@
  *
  * @returns The process environment entries as a new object.
  */
-export const processEnvironment = (): NodeJS.ProcessEnv => ({
-    ...process.env,
-});
+export function processEnvironment(): NodeJS.ProcessEnv {
+    return { ...process.env };
+}

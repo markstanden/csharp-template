@@ -302,7 +302,6 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
     }
 });
 
-// Why use real-filesystem here: executable bits are filesystem metadata; a temporary fixture proves the setup step restores them.
 test("runDevSetupCli_Success_ReportsStepsRunsCommandsAndWritesEnv", () => {
     // Arrange
     const fake = createFakeEnvironment({
@@ -372,6 +371,7 @@ test("runDevSetupCli_Success_ReportsStepsRunsCommandsAndWritesEnv", () => {
     );
 });
 
+// Why use real-filesystem here: executable bits are filesystem metadata; a temporary fixture proves the setup step restores them.
 test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
     // Arrange
     const root = mkdtempSync(join(tmpdir(), "dev-setup-"));

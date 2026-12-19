@@ -195,10 +195,6 @@ export function compareModulePaths(left: string, right: string): number {
     return Number(left > right) - Number(left < right);
 }
 
-function sortByPath(left: ModuleRow, right: ModuleRow): number {
-    return compareModulePaths(left.path, right.path);
-}
-
 /**
  * Render the committed mutation baseline from the generated Stryker reports.
  *
@@ -254,7 +250,7 @@ export function renderMutationBaseline(
                 mutants: file.mutants,
             };
         })
-        .sort(sortByPath);
+        .sort((left, right) => compareModulePaths(left.path, right.path));
     const groups = [...new Set(moduleRows.map((row) => row.group))].sort();
     const moduleTableRows: string[][] = [];
     for (const group of groups) {

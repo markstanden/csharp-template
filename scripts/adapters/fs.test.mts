@@ -8,6 +8,7 @@ import {
     realpathSync,
     rmSync,
     statSync,
+    symlinkSync,
     writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -214,18 +215,15 @@ test("removePath_DirectoryTree_RemovesIt", () => {
     }
 });
 
-// Why use real-filesystem here: removing a missing path is a filesystem edge; the temporary root already exists.
+// Why use real-filesystem here: removing a missing path is a filesystem edge; the adapter must not throw.
 test("removePath_MissingPath_IsIgnored", () => {
     // Arrange
     const root = mkdtempSync(join(tmpdir(), "fs-adapter-"));
     try {
         const missing = join(root, "missing");
 
-        // Act
-        removePath(missing);
-
-        // Assert
-        assert.equal(existsSync(missing), false);
+        // Act & Assert
+        assert.doesNotThrow(() => removePath(missing));
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -263,6 +261,29 @@ test("realPath_PathWithParentSegment_ReturnsCanonicalPath", () => {
 
         // Assert
         assert.equal(resolved, realpathSync(root));
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+// Why use real-filesystem here: realpath resolves real symlink targets; the temporary fixture proves the canonical target path.
+test("realPath_SymlinkedDirectory_ReturnsCanonicalTarget", () => {
+    // Arrange
+    const root = mkdtempSync(join(realpathSync(tmpdir()), "fs-adapter-"));
+    try {
+        const target = join(root, "target");
+        const link = join(root, "link");
+        mkdirSync(target);
+        symlinkSync(target, link);
+
+        // Act
+        const resolved = realPath(link);
+
+        // Assert
+        assert.deepEqual(
+            { resolved, sameAsLink: resolved === link },
+            { resolved: target, sameAsLink: false },
+        );
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

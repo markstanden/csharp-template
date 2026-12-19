@@ -149,6 +149,30 @@ test("renderMutationBaseline_UnsortedReportPaths_SortsGroupsAndModulesAlphabetic
     );
 });
 
+test("renderMutationBaseline_PrefixDivergentGroups_SortsGroupNamesLexically", () => {
+    // Arrange
+    const reports: MutationBaselineReports = {
+        core: report({}),
+        adapters: report({}),
+        scripts: report({
+            "scripts/core/a.mts": mutants("Killed"),
+            "scripts/core-extra/b.mts": mutants("Killed"),
+        }),
+    };
+
+    // Act
+    const markdown = renderMutationBaseline(reports);
+
+    // Assert
+    assert.deepEqual(
+        markdown
+            .split("\n")
+            .filter((line) => line.startsWith("| `"))
+            .map((line) => line.match(/^\| `([^`]+)`/u)?.[1]),
+        ["scripts/core", "a.mts", "scripts/core-extra", "b.mts"],
+    );
+});
+
 test("renderMutationBaseline_OnlyIgnoredMutants_RendersZeroScore", () => {
     // Arrange
     const ignored = report({

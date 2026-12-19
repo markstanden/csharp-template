@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 
 import { createCommandRunner } from "./subprocess.mts";
@@ -71,21 +72,59 @@ test("createCommandRunner_StderrOutput_CapturesStderr", () => {
     );
 });
 
-// Why use process-spawn here: the streamed path inherits stdio so the captured output is empty; the child writes a marker to inherited stderr.
+// Why use process-spawn here: the streamed path inherits stdio so the captured output is empty; the child exits without printing.
 test("createCommandRunner_StreamedCommand_ReturnsExitStatusWithoutCapturedOutput", () => {
     // Arrange
     const runner = createCommandRunner();
 
     // Act
-    const result = runner(
-        process.execPath,
-        ["-e", "process.stderr.write('streamed')"],
-        { stream: true },
-    );
+    const result = runner(process.execPath, ["-e", "process.exit(0)"], {
+        stream: true,
+    });
 
     // Assert
     assert.deepEqual(
         { status: result.status, stdout: result.stdout, stderr: result.stderr },
         { status: 0, stdout: "", stderr: "" },
+    );
+});
+
+// Why use process-spawn here: the streamed path must inherit both stdio streams; an outer Node helper captures the inherited bytes.
+test("createCommandRunner_StreamedCommand_InheritsStdioWithoutCapturing", () => {
+    // Arrange
+    const adapterUrl = new URL("./subprocess.mts", import.meta.url).href;
+    const helper = [
+        `import { createCommandRunner } from ${JSON.stringify(adapterUrl)};`,
+        "const result = createCommandRunner()(",
+        "    process.execPath,",
+        "    [\"-e\", \"process.stdout.write('out');process.stderr.write('err')\"],",
+        "    { stream: true },",
+        ");",
+        "process.stdout.write(JSON.stringify({",
+        "    status: result.status,",
+        "    stdout: result.stdout,",
+        "    stderr: result.stderr,",
+        "}));",
+    ].join("\n");
+
+    // Act
+    const outer = spawnSync(
+        process.execPath,
+        ["--input-type=module", "--eval", helper],
+        { encoding: "utf8" },
+    );
+
+    // Assert
+    assert.deepEqual(
+        {
+            status: outer.status,
+            stdout: outer.stdout,
+            stderr: outer.stderr,
+        },
+        {
+            status: 0,
+            stdout: 'out{"status":0,"stdout":"","stderr":""}',
+            stderr: "err",
+        },
     );
 });

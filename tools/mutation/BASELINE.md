@@ -21,7 +21,7 @@ the score.
 
 - **Scope:** 19 source files, 1262 mutants.
 - **Test selection:** 22 test files.
-- **Result:** 1239 killed, 21 survived, 2 timeout, 0 no coverage, 0 runtime errors; **98.34%** total and covered score.
+- **Result:** 1240 killed, 20 survived, 2 timeout, 0 no coverage, 0 runtime errors; **98.42%** total and covered score.
 
 | Module                |  Score | Killed | Timeout | Survived | No coverage | Errors |
 | --------------------- | -----: | -----: | ------: | -------: | ----------: | -----: |
@@ -33,13 +33,13 @@ the score.
 | `process.mts`         | 100.00 |     17 |       0 |        0 |           0 |      0 |
 | `random.mts`          | 100.00 |      1 |       0 |        0 |           0 |      0 |
 | `subprocess.mts`      | 100.00 |     22 |       1 |        0 |           0 |      0 |
-| `scripts/core`        |  98.28 |   1144 |       1 |       20 |           0 |      0 |
+| `scripts/core`        |  98.37 |   1145 |       1 |       19 |           0 |      0 |
 | `clean.mts`           |  96.99 |    129 |       0 |        4 |           0 |      0 |
 | `command.mts`         | 100.00 |      2 |       0 |        0 |           0 |      0 |
 | `dev-setup.mts`       |  99.04 |    514 |       0 |        5 |           0 |      0 |
 | `dotnet-format.mts`   |  97.22 |     70 |       0 |        2 |           0 |      0 |
 | `env-file.mts`        |  97.14 |     68 |       0 |        2 |           0 |      0 |
-| `mutation-report.mts` |  97.70 |    170 |       0 |        4 |           0 |      0 |
+| `mutation-report.mts` |  98.28 |    171 |       0 |        3 |           0 |      0 |
 | `mutation.mts`        | 100.00 |     37 |       0 |        0 |           0 |      0 |
 | `paths.mts`           |  86.67 |     12 |       1 |        2 |           0 |      0 |
 | `property-seed.mts`   | 100.00 |     23 |       0 |        0 |           0 |      0 |

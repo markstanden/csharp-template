@@ -215,7 +215,9 @@ function moduleRow(
     const killed = count("Killed");
     const timeout = count("Timeout");
     const survived = count("Survived");
+    const noCoverage = count("NoCoverage");
     const total = mutants.length;
+    const valid = killed + timeout + survived + noCoverage;
     const survivorLines = new Set(
         mutants
             .filter((mutant) => mutant.status === "Survived")
@@ -230,10 +232,10 @@ function moduleRow(
         killed,
         survived,
         timeout,
-        noCoverage: count("NoCoverage"),
+        noCoverage,
         survivorLines: survivorLines.size,
         coveredSurvivorLines,
-        score: percent(killed + timeout, total).toFixed(2),
+        score: percent(killed + timeout, valid).toFixed(2),
         coveredScore: percent(
             killed + timeout,
             killed + timeout + survived,
@@ -300,7 +302,8 @@ function moduleTableMarkdown(rows: readonly ModuleRow[]): string[] {
     const survived = sum("survived");
     const timeout = sum("timeout");
     const noCoverage = sum("noCoverage");
-    const totalScore = percent(killed + timeout, total);
+    const valid = killed + survived + timeout + noCoverage;
+    const totalScore = percent(killed + timeout, valid);
     const coveredScore = percent(killed + timeout, killed + timeout + survived);
     const lines = [
         "| Module | Mutants | Killed | Survived | Timeout | No cov | Score | Covered | Survivor lines | Covered survivor lines |",
@@ -326,9 +329,12 @@ function summaryMarkdown(
 ): string {
     const sum = (key: keyof ModuleRow) =>
         rows.reduce((acc, row) => acc + Number(row[key]), 0);
-    const total = sum("mutants");
     const killed = sum("killed");
-    const strictScore = percent(killed, total);
+    const survived = sum("survived");
+    const timeout = sum("timeout");
+    const noCoverage = sum("noCoverage");
+    const valid = killed + survived + timeout + noCoverage;
+    const strictScore = percent(killed, valid);
 
     const lines: string[] = [];
     if (dryRunNetMs !== null) {
@@ -340,7 +346,7 @@ function summaryMarkdown(
     lines.push(...moduleTableMarkdown(rows));
     lines.push(
         "",
-        `Strict kills (timeouts excluded): **${strictScore.toFixed(2)}%** (killed/total).`,
+        `Strict kills (timeouts excluded): **${strictScore.toFixed(2)}%** (killed/valid).`,
     );
     if (timeoutFanOut !== null) {
         lines.push(
@@ -381,8 +387,10 @@ function summaryConsole({
     const mutatorCounts = mutators
         .map(([name, count]) => `${name}:${count}`)
         .join(" ");
+    const valid =
+        totals.killed + totals.survived + totals.timeout + totals.noCoverage;
     const lines = [
-        `total=${totals.mutants} killed=${totals.killed} survived=${totals.survived} timeout=${totals.timeout} noCoverage=${totals.noCoverage} strict=${percent(totals.killed, totals.mutants).toFixed(2)}%`,
+        `total=${totals.mutants} killed=${totals.killed} survived=${totals.survived} timeout=${totals.timeout} noCoverage=${totals.noCoverage} strict=${percent(totals.killed, valid).toFixed(2)}%`,
     ];
     if (dryRunNetMs !== null) {
         lines.push(`dryRunNetMs=${dryRunNetMs.toFixed(0)}`);
@@ -696,24 +704,22 @@ function aggregateRows(rows: readonly ModuleRow[]): Omit<ModuleRow, "file"> {
     const killed = sum("killed");
     const survived = sum("survived");
     const timeout = sum("timeout");
+    const noCoverage = sum("noCoverage");
+    const valid = killed + survived + timeout + noCoverage;
     return {
         mutants,
         killed,
         survived,
         timeout,
-        noCoverage: sum("noCoverage"),
+        noCoverage,
         survivorLines: sum("survivorLines"),
         coveredSurvivorLines: sum("coveredSurvivorLines"),
-        score: percent(killed + timeout, mutants).toFixed(2),
+        score: percent(killed + timeout, valid).toFixed(2),
         coveredScore: percent(
             killed + timeout,
             killed + timeout + survived,
         ).toFixed(2),
     };
-}
-
-function moduleTableRow(label: string, row: Omit<ModuleRow, "file">): string {
-    return `| ${label} | ${row.mutants} | ${row.killed} | ${row.survived} | ${row.timeout} | ${row.noCoverage} | ${row.score}% | ${row.coveredScore}% | ${row.survivorLines} | ${row.coveredSurvivorLines} |`;
 }
 
 function groupedModuleTable(
@@ -734,31 +740,78 @@ function groupedModuleTable(
     const groups = [...new Set(identities.map((row) => row.group))].sort(
         compareCodeUnits,
     );
-    const lines = [
-        "| Module | Mutants | Killed | Survived | Timeout | No cov | Score | Covered | Survivor lines | Covered survivor lines |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ];
+    const rows: string[][] = [];
     for (const group of groups) {
         const groupRows = identities
             .filter((identity) => identity.group === group)
             .map((identity) => rowByFile.get(identity.path)!);
-        lines.push(moduleTableRow(`\`${group}\``, aggregateRows(groupRows)));
+        rows.push([
+            `\`${group}\``,
+            ...moduleRowCells(aggregateRows(groupRows)),
+        ]);
         for (const identity of identities.filter(
             (candidate) => candidate.group === group,
         )) {
-            lines.push(
-                moduleTableRow(
-                    `\`${identity.name}\``,
-                    rowByFile.get(identity.path)!,
-                ),
-            );
+            rows.push([
+                `\`${identity.name}\``,
+                ...moduleRowCells(rowByFile.get(identity.path)!),
+            ]);
         }
     }
     const all = aggregateRows(summary.rows);
-    lines.push(
-        `| **All** | **${all.mutants}** | **${all.killed}** | **${all.survived}** | **${all.timeout}** | **${all.noCoverage}** | **${all.score}%** | **${all.coveredScore}%** | **—** | **—** |`,
+    rows.push([
+        "**All**",
+        `**${all.mutants}**`,
+        `**${all.killed}**`,
+        `**${all.survived}**`,
+        `**${all.timeout}**`,
+        `**${all.noCoverage}**`,
+        `**${all.score}%**`,
+        `**${all.coveredScore}%**`,
+        "**—**",
+        "**—**",
+    ]);
+    return renderTable(
+        [
+            "Module",
+            "Mutants",
+            "Killed",
+            "Survived",
+            "Timeout",
+            "No cov",
+            "Score",
+            "Covered",
+            "Survivor lines",
+            "Covered survivor lines",
+        ],
+        [
+            "left",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+        ],
+        rows,
     );
-    return lines;
+}
+
+function moduleRowCells(row: Omit<ModuleRow, "file">): string[] {
+    return [
+        String(row.mutants),
+        String(row.killed),
+        String(row.survived),
+        String(row.timeout),
+        String(row.noCoverage),
+        `${row.score}%`,
+        `${row.coveredScore}%`,
+        String(row.survivorLines),
+        String(row.coveredSurvivorLines),
+    ];
 }
 
 /**
@@ -784,12 +837,14 @@ export function renderMutationBaseline(
     const errors =
         (summary.mutantsByStatus.RuntimeError ?? 0) +
         (summary.mutantsByStatus.CompileError ?? 0);
-    const totalScore = percent(totals.killed + totals.timeout, totals.mutants);
+    const valid =
+        totals.killed + totals.survived + totals.timeout + totals.noCoverage;
+    const totalScore = percent(totals.killed + totals.timeout, valid);
     const coveredScore = percent(
         totals.killed + totals.timeout,
         totals.killed + totals.timeout + totals.survived,
     );
-    const strictScore = percent(totals.killed, totals.mutants);
+    const strictScore = percent(totals.killed, valid);
 
     const dotnetRows = [
         ["Core", ...summaryCells(core)],
@@ -846,7 +901,7 @@ export function renderMutationBaseline(
         "",
         `- **Scope:** ${Object.keys(reports.scripts.files).length} source files, ${totals.mutants} mutants.`,
         `- **Test selection:** ${Object.keys(reports.scripts.testFiles ?? {}).length} test files.`,
-        `- **Result:** ${totals.killed} killed, ${totals.survived} survived, ${totals.timeout} timeout, ${totals.noCoverage} no coverage, ${errors} runtime errors.`,
+        `- **Result:** ${totals.killed} killed, ${totals.survived} survived, ${totals.timeout} timeout, ${totals.noCoverage} no coverage, ${errors} errors.`,
         `- **Scores:** ${totalScore.toFixed(2)}% total, ${coveredScore.toFixed(2)}% covered, ${strictScore.toFixed(2)}% strict kills (timeouts excluded).`,
     ];
     if (dryRunNetMs !== null) {

@@ -76,6 +76,22 @@ test("runMutationAuditCli_Help_PrintsUsageWithoutRunningSteps", () => {
     );
 });
 
+test("runMutationAuditCli_ShortHelp_PrintsUsageWithoutRunningSteps", () => {
+    // Arrange
+    const fake = fakeEnvironment({ args: ["-h"] });
+
+    // Act
+    const status = runMutationAuditCli(fake.environment);
+
+    // Assert
+    assert.equal(status, 0);
+    assert.equal(fake.calls.length, 0);
+    assert.equal(
+        fake.stdout.join(""),
+        "usage: tools/mutation/run-audit.sh [--force|-f] [--help|-h]\n",
+    );
+});
+
 test("runMutationAuditCli_UnknownArgument_PrintsErrorAndUsage", () => {
     // Arrange
     const fake = fakeEnvironment({ args: ["--wat"] });

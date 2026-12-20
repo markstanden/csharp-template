@@ -25,7 +25,7 @@ export interface MutationAuditEnvironment {
  * @returns The usage message.
  */
 export function mutationAuditUsage(): string {
-    return "usage: tools/mutation/run-audit.sh [--force]\n";
+    return "usage: tools/mutation/run-audit.sh [--force|-f] [--help|-h]\n";
 }
 
 interface AuditStep {

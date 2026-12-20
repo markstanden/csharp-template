@@ -157,7 +157,8 @@ The richer committed baseline (`tools/mutation/BASELINE.md`) keeps the .NET
 Core/Adapters status table and adds the script audit fields:
 
 - source-file and test-file scope/counts;
-- killed, survived, timeout, no-coverage and runtime-error counts;
+- killed, survived, timeout, no-coverage and error counts (`RuntimeError` and
+  `CompileError`; `Ignored` is not an error);
 - total, covered and strict-kill scores (timeouts excluded from strict);
 - dry-run net time parsed from `.mutation-testing/run.log`;
 - timeout-mutant `coveredBy` median/p90/max fan-out;
@@ -224,7 +225,9 @@ The 2026-12-19 triage closed every assertion and boundary gap with tests in
 the direct adapter test kills it before downstream property tests fail at module
 load.
 
-The 20 remaining survivors are equivalent mutants; each carries an argument:
+The 2026-12-19 triage left 20 equivalent-mutant survivors in the then-covered
+modules; each carries an argument. Later audits cover new modules and report
+additional survivors as audit follow-up rather than equivalent mutants:
 
 | Module / survivor                                                         | Why it is equivalent                                                                                                                                              |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

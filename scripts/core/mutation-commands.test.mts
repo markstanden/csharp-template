@@ -29,12 +29,14 @@ function coverageHarness(
         coverage: { node: { command: "npm run test:coverage" } },
     }),
     commandStatus = 0,
+    missing: readonly string[] = [],
 ): { io: CoverageIo; calls: string[] } {
     const calls: string[] = [];
     return {
         calls,
         io: {
             root: "/repo",
+            exists: (path) => !missing.includes(path),
             readFile: (path) => {
                 calls.push(`read ${path}`);
                 return config;
@@ -59,37 +61,57 @@ function reportHarness({
         "BASELINE.md",
     ] as string[],
     log = null as string | null,
+    files = {} as Record<string, string>,
+    missing = [] as string[],
+    readErrors = [] as string[],
 } = {}): {
     io: ReportIo;
     writes: Map<string, string>;
     logs: string[];
     mkdirs: string[];
+    calls: string[];
 } {
     const writes = new Map<string, string>();
     const logs: string[] = [];
     const mkdirs: string[] = [];
+    const calls: string[] = [];
+    const contents = new Map<string, string>([
+        ["core.json", REPORT],
+        ["adapters.json", JSON.stringify({ files: {} })],
+        ["report.json", REPORT],
+        ["lcov.info", "SF:scripts/core/a.mts\nDA:10,1\nend_of_record\n"],
+        ...(log === null
+            ? []
+            : ([["run.log", log]] as readonly [string, string][])),
+        ...Object.entries(files),
+    ]);
+    const missingSet = new Set(missing);
+    const readErrorSet = new Set(readErrors);
     return {
         writes,
         logs,
         mkdirs,
+        calls,
         io: {
             argv,
             readFile: (path) => {
-                if (path === "core.json") {
-                    return REPORT;
+                calls.push(`read ${String(path)}`);
+                if (readErrorSet.has(path)) {
+                    throw new Error(`read failed: ${String(path)}`);
                 }
-                if (path === "adapters.json") {
-                    return JSON.stringify({ files: {} });
+                const content = contents.get(path);
+                if (content === undefined) {
+                    throw new Error(`unexpected read: ${String(path)}`);
                 }
-                if (path === "report.json") {
-                    return REPORT;
-                }
-                if (path === "lcov.info") {
-                    return "SF:scripts/core/a.mts\nDA:10,1\nend_of_record\n";
-                }
-                return log ?? "";
+                return content;
             },
-            exists: (path) => path === "run.log" && log !== null,
+            exists: (path) => {
+                calls.push(`exists ${path}`);
+                return (
+                    !missingSet.has(path) &&
+                    (contents.has(path) || readErrorSet.has(path))
+                );
+            },
             mkdir: (path) => mkdirs.push(path),
             writeFile: (path, content) => writes.set(path, content),
             log: (line) => logs.push(line),
@@ -178,6 +200,56 @@ test("runCoverage_FailedCoverageCommand_ReturnsStatusAndSkipsCopy", () => {
     ]);
 });
 
+test("runCoverage_MissingDefinedConfig_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, calls } = coverageHarness(undefined, 0, [
+        "/repo/.defined.json",
+    ]);
+
+    // Act
+    const status = runCoverage(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.deepEqual(calls, [
+        "error Missing .defined.json at /repo/.defined.json",
+    ]);
+});
+
+test("runCoverage_InvalidDefinedConfig_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, calls } = coverageHarness("{not json");
+
+    // Act
+    const status = runCoverage(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(calls[0], "read /repo/.defined.json");
+    assert.match(
+        calls[1] ?? "",
+        /^error Invalid \.defined\.json at \/repo\/\.defined\.json:/u,
+    );
+});
+
+test("runCoverage_MissingLcovAfterCommand_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, calls } = coverageHarness(undefined, 0, [
+        "/repo/coverage/lcov.info",
+    ]);
+
+    // Act
+    const status = runCoverage(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.deepEqual(calls, [
+        "read /repo/.defined.json",
+        "run npm run test:coverage /repo",
+        "error Missing coverage report /repo/coverage/lcov.info; the coverage command must write lcov.info.",
+    ]);
+});
+
 test("runSummary_ValidArguments_WritesSummaryAndSurvivorLedger", () => {
     // Arrange
     const { io, writes, logs, mkdirs } = reportHarness({
@@ -204,7 +276,7 @@ test("runSummary_ValidArguments_WritesSummaryAndSurvivorLedger", () => {
 
 test("runSummary_NoRunLog_OmitsDryRunNetTime", () => {
     // Arrange
-    const { io, logs } = reportHarness({
+    const { io, logs, calls } = reportHarness({
         argv: ["report.json", "lcov.info", "summary", "run.log"],
         log: null,
     });
@@ -218,11 +290,13 @@ test("runSummary_NoRunLog_OmitsDryRunNetTime", () => {
         logs.some((line) => line.startsWith("dryRunNetMs=")),
         false,
     );
+    assert.equal(calls.includes("exists run.log"), true);
+    assert.equal(calls.includes("read run.log"), false);
 });
 
 test("runSummary_NoRunLogArgument_OmitsDryRunNetTime", () => {
     // Arrange
-    const { io, logs } = reportHarness({
+    const { io, logs, calls } = reportHarness({
         argv: ["report.json", "lcov.info", "summary"],
     });
 
@@ -235,11 +309,15 @@ test("runSummary_NoRunLogArgument_OmitsDryRunNetTime", () => {
         logs.some((line) => line.startsWith("dryRunNetMs=")),
         false,
     );
+    assert.equal(
+        calls.some((call) => call.includes("run.log")),
+        false,
+    );
 });
 
 test("runBaseline_NoRunLogArgument_OmitsDryRunNetTime", () => {
     // Arrange
-    const { io, writes } = reportHarness({
+    const { io, writes, calls } = reportHarness({
         argv: [
             "core.json",
             "adapters.json",
@@ -258,6 +336,83 @@ test("runBaseline_NoRunLogArgument_OmitsDryRunNetTime", () => {
         writes.get("BASELINE.md") ?? "",
         /\*\*Dry-run net:\*\*/u,
     );
+    assert.equal(
+        calls.some((call) => call.includes("run.log")),
+        false,
+    );
+});
+
+test("runSummary_MissingReportFile_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, writes, logs } = reportHarness({
+        argv: ["report.json", "lcov.info", "summary"],
+        missing: ["report.json"],
+    });
+
+    // Act
+    const status = runSummary(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(writes.size, 0);
+    assert.deepEqual(logs, [
+        "error Missing mutation report report.json; run the mutation audits first.",
+    ]);
+});
+
+test("runSummary_InvalidReportJson_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, writes, logs } = reportHarness({
+        argv: ["report.json", "lcov.info", "summary"],
+        files: { "report.json": "{not json" },
+    });
+
+    // Act
+    const status = runSummary(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(writes.size, 0);
+    assert.match(
+        logs.join("\n"),
+        /^error Invalid mutation report report\.json:/u,
+    );
+});
+
+test("runSummary_UnreadableReport_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, writes, logs } = reportHarness({
+        argv: ["report.json", "lcov.info", "summary"],
+        readErrors: ["report.json"],
+    });
+
+    // Act
+    const status = runSummary(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(writes.size, 0);
+    assert.deepEqual(logs, [
+        "error Failed to read report.json: Error: read failed: report.json",
+    ]);
+});
+
+test("runSummary_MissingLcovFile_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, writes, logs } = reportHarness({
+        argv: ["report.json", "lcov.info", "summary"],
+        missing: ["lcov.info"],
+    });
+
+    // Act
+    const status = runSummary(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(writes.size, 0);
+    assert.deepEqual(logs, [
+        "error Missing coverage report lcov.info; run mutation:coverage first.",
+    ]);
 });
 
 test("runSummary_MissingReportArgument_PrintsUsageAndWritesNothing", () => {
@@ -355,6 +510,86 @@ test("runBaseline_MissingRunLog_OmitsDryRunNetTime", () => {
         writes.get("BASELINE.md") ?? "",
         /\*\*Dry-run net:\*\*/u,
     );
+});
+
+for (const reportFile of ["core.json", "adapters.json", "report.json"]) {
+    test(`runBaseline_MissingReportFile_${reportFile}_ReturnsOneWithDiagnostic`, () => {
+        // Arrange
+        const { io, writes, logs } = reportHarness({
+            argv: [
+                "core.json",
+                "adapters.json",
+                "report.json",
+                "lcov.info",
+                "BASELINE.md",
+            ],
+            missing: [reportFile],
+        });
+
+        // Act
+        const status = runBaseline(io);
+
+        // Assert
+        assert.deepEqual(
+            { status, writes: writes.size, logs },
+            {
+                status: 1,
+                writes: 0,
+                logs: [
+                    `error Missing mutation report ${reportFile}; run the mutation audits first.`,
+                ],
+            },
+        );
+    });
+}
+
+test("runBaseline_InvalidReportJson_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, writes, logs } = reportHarness({
+        argv: [
+            "core.json",
+            "adapters.json",
+            "report.json",
+            "lcov.info",
+            "BASELINE.md",
+        ],
+        files: { "core.json": "{not json" },
+    });
+
+    // Act
+    const status = runBaseline(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(writes.size, 0);
+    assert.match(
+        logs.join("\n"),
+        /^error Invalid mutation report core\.json:/u,
+    );
+});
+
+test("runBaseline_MissingLcovFile_ReturnsOneWithDiagnostic", () => {
+    // Arrange
+    const { io, writes, logs } = reportHarness({
+        argv: [
+            "core.json",
+            "adapters.json",
+            "report.json",
+            "lcov.info",
+            "BASELINE.md",
+        ],
+        missing: ["lcov.info"],
+    });
+
+    // Act
+    const status = runBaseline(io);
+
+    // Assert
+    assert.equal(status, 1);
+    assert.equal(writes.size, 0);
+    assert.deepEqual(logs, [
+        "error Missing coverage report lcov.info; run mutation:coverage first.",
+    ]);
 });
 
 test("runBaseline_MissingCoreReportArgument_PrintsUsageAndWritesNothing", () => {

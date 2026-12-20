@@ -54,7 +54,7 @@ export function mutationContainerUsage(): string {
         "\n" +
         "  --foreground, -f  run attached and remove the container on exit\n" +
         "  --force           forward --force to Stryker, ignoring the incremental cache\n" +
-        "  --help            print this message\n"
+        "  --help, -h        print this message\n"
     );
 }
 

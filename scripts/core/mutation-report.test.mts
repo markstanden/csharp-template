@@ -135,20 +135,20 @@ test("renderMutationBaseline_MixedReports_RendersCountsScoresAndGroupedModuleTab
             "",
             "- **Scope:** 3 source files, 5 mutants.",
             "- **Test selection:** 3 test files.",
-            "- **Result:** 2 killed, 1 survived, 1 timeout, 1 no coverage, 0 runtime errors.",
+            "- **Result:** 2 killed, 1 survived, 1 timeout, 1 no coverage, 0 errors.",
             "- **Scores:** 60.00% total, 75.00% covered, 40.00% strict kills (timeouts excluded).",
             "- **Dry-run net:** 1234 ms (the timeout comparison input).",
             "- **Timeout fan-out:** coveredBy median 2, p90 2, max 2 (n=1).",
             "- **Not covering:** 1 — `tests/b.test.mts`.",
             "",
-            "| Module | Mutants | Killed | Survived | Timeout | No cov | Score | Covered | Survivor lines | Covered survivor lines |",
-            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-            "| `scripts/adapters` | 1 | 1 | 0 | 0 | 0 | 100.00% | 100.00% | 0 | 0 |",
-            "| `env.mts` | 1 | 1 | 0 | 0 | 0 | 100.00% | 100.00% | 0 | 0 |",
-            "| `scripts/core` | 4 | 1 | 1 | 1 | 1 | 50.00% | 66.67% | 1 | 1 |",
-            "| `noisy.mts` | 3 | 1 | 1 | 0 | 1 | 33.33% | 50.00% | 1 | 1 |",
-            "| `quiet.mts` | 1 | 0 | 0 | 1 | 0 | 100.00% | 100.00% | 0 | 0 |",
-            "| **All** | **5** | **2** | **1** | **1** | **1** | **60.00%** | **75.00%** | **—** | **—** |",
+            "| Module             | Mutants | Killed | Survived | Timeout | No cov |      Score |    Covered | Survivor lines | Covered survivor lines |",
+            "| ------------------ | ------: | -----: | -------: | ------: | -----: | ---------: | ---------: | -------------: | ---------------------: |",
+            "| `scripts/adapters` |       1 |      1 |        0 |       0 |      0 |    100.00% |    100.00% |              0 |                      0 |",
+            "| `env.mts`          |       1 |      1 |        0 |       0 |      0 |    100.00% |    100.00% |              0 |                      0 |",
+            "| `scripts/core`     |       4 |      1 |        1 |       1 |      1 |     50.00% |     66.67% |              1 |                      1 |",
+            "| `noisy.mts`        |       3 |      1 |        1 |       0 |      1 |     33.33% |     50.00% |              1 |                      1 |",
+            "| `quiet.mts`        |       1 |      0 |        0 |       1 |      0 |    100.00% |    100.00% |              0 |                      0 |",
+            "| **All**            |   **5** |  **2** |    **1** |   **1** |  **1** | **60.00%** | **75.00%** |          **—** |                  **—** |",
             "",
             "Survivors are audit follow-up, not a gate failure; triage by survivor cluster",
             "rather than relying on the aggregate score alone.",
@@ -235,7 +235,7 @@ test("renderMutationBaseline_OnlyIgnoredMutants_OmitsOptionalScriptNotes", () =>
     // Assert
     assert.equal(
         markdown.split("\n").find((line) => line.startsWith("- **Result:**")),
-        "- **Result:** 0 killed, 0 survived, 0 timeout, 0 no coverage, 0 runtime errors.",
+        "- **Result:** 0 killed, 0 survived, 0 timeout, 0 no coverage, 0 errors.",
     );
     assert.equal(
         markdown.split("\n").find((line) => line.startsWith("- **Scores:**")),
@@ -267,9 +267,18 @@ test("renderMutationBaseline_IgnoredAndRuntimeErrors_CountsOnlyErrorStatuses", (
     const markdown = renderMutationBaseline(reports);
 
     // Assert
-    assert.equal(
-        markdown.split("\n").find((line) => line.startsWith("- **Result:**")),
-        "- **Result:** 1 killed, 0 survived, 0 timeout, 0 no coverage, 2 runtime errors.",
+    assert.deepEqual(
+        markdown
+            .split("\n")
+            .filter(
+                (line) =>
+                    line.startsWith("- **Result:**") ||
+                    line.startsWith("- **Scores:**"),
+            ),
+        [
+            "- **Result:** 1 killed, 0 survived, 0 timeout, 0 no coverage, 2 errors.",
+            "- **Scores:** 100.00% total, 100.00% covered, 100.00% strict kills (timeouts excluded).",
+        ],
     );
 });
 
@@ -309,11 +318,14 @@ test("lineHitsFromLcov_DuplicateRecord_KeepsLargerCount", () => {
 
 test("lineHitsFromLcov_LineOutsideFile_IsIgnored", () => {
     // Act
-    const hits = lineHitsFromLcov("DA:1,1\nSF:scripts/core/a.mts\nDA:2,1\n");
+    const hits = lineHitsFromLcov(
+        "DA:1,1\nSF:scripts/core/a.mts\nDA:2,1\nend_of_record\nDA:3,1\n",
+    );
 
     // Assert
     assert.equal(hits.get("scripts/core/a.mts")?.get(1), undefined);
     assert.equal(hits.get("scripts/core/a.mts")?.get(2), 1);
+    assert.equal(hits.get("scripts/core/a.mts")?.get(3), undefined);
 });
 
 // Why not use property here: the mutant statuses and CSV quoting are a fixed
@@ -783,7 +795,104 @@ test("summariseMutation_RuntimeError_CountsAsErrorNotScored", () => {
         noCoverage: 0,
         survivorLines: 0,
         coveredSurvivorLines: 0,
-        score: "50.00",
+        score: "100.00",
         coveredScore: "100.00",
     });
+});
+
+test("summariseMutation_TimeoutWithoutCoveredBy_CountsFanOutAsZero", () => {
+    // Arrange
+    const input: MutationReport = {
+        files: {
+            "scripts/core/a.mts": {
+                mutants: [
+                    {
+                        mutatorName: "ConditionalExpression",
+                        replacement: "false",
+                        status: "Timeout",
+                        location: { start: { line: 2, column: 1 } },
+                    },
+                ],
+            },
+        },
+    };
+
+    // Act
+    const summary = summariseMutation({ report: input, lcov: "" });
+
+    // Assert
+    assert.deepEqual(summary.timeoutFanOut, {
+        count: 1,
+        median: 0,
+        p90: 0,
+        max: 0,
+    });
+});
+
+test("summariseMutation_MarkdownAndConsole_RenderExactTablesAndSummaryLines", () => {
+    // Arrange
+    const input: MutationReport = {
+        files: {
+            "scripts/core/b.mts": {
+                mutants: [
+                    mutant("Killed", 1),
+                    mutant("Survived", 2),
+                    mutant("NoCoverage", 3),
+                ],
+            },
+            "scripts/core/a.mts": {
+                mutants: [mutant("Timeout", 2, { coveredBy: ["1", "2"] })],
+            },
+        },
+        testFiles: {
+            "tests/a.test.mts": {
+                tests: [
+                    { id: "1", name: "a" },
+                    { id: "2", name: "a second" },
+                ],
+            },
+            "tests/c.test.mts": { tests: [{ id: "9", name: "c" }] },
+            "tests/empty.test.mts": { tests: [] },
+        },
+    };
+    const lcov = ["SF:scripts/core/b.mts", "DA:2,1", "end_of_record", ""].join(
+        "\n",
+    );
+
+    // Act
+    const summary = summariseMutation({
+        report: input,
+        lcov,
+        dryRunNetMs: 1234,
+    });
+
+    // Assert
+    assert.equal(
+        summary.markdown,
+        [
+            "Dry-run net: 1234 ms (the timeout comparison input).",
+            "",
+            "| Module | Mutants | Killed | Survived | Timeout | No cov | Score | Covered | Survivor lines | Covered survivor lines |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| `scripts/core/b.mts` | 3 | 1 | 1 | 0 | 1 | 33.33% | 50.00% | 1 | 1 |",
+            "| `scripts/core/a.mts` | 1 | 0 | 0 | 1 | 0 | 100.00% | 100.00% | 0 | 0 |",
+            "| **All** | **4** | **1** | **1** | **1** | **1** | **50.00%** | **66.67%** | **—** | **—** |",
+            "",
+            "Strict kills (timeouts excluded): **25.00%** (killed/valid).",
+            "Timeout coveredBy fan-out: median **2**, p90 **2**, max 2 (n=1).",
+            "Tests covering no mutants (NotCovering): **1** — `tests/c.test.mts`.",
+            "",
+        ].join("\n"),
+    );
+    assert.deepEqual(summary.console, [
+        "total=4 killed=1 survived=1 timeout=1 noCoverage=1 strict=25.00%",
+        "dryRunNetMs=1234",
+        "timeoutFanOut=median=2 p90=2 max=2 n=1",
+        "notCoveringTests=tests/c.test.mts",
+        'statuses: {"Killed":1,"Survived":1,"NoCoverage":1,"Timeout":1}',
+        "top modules by survivors:",
+        "     1  33.33% scripts/core/b.mts",
+        "     0 100.00% scripts/core/a.mts",
+        "survivors by mutator: ConditionalExpression:1",
+    ]);
 });

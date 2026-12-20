@@ -1,5 +1,10 @@
 #!/usr/bin/env node
-import { copyFile, makeDirectory, readTextFile } from "../adapters/fs.mts";
+import {
+    copyFile,
+    fileExists,
+    makeDirectory,
+    readTextFile,
+} from "../adapters/fs.mts";
 import { isMainModuleEntry } from "../adapters/main-module.mts";
 import { repoRootFromModule } from "../adapters/paths.mts";
 import { entryPath, setExitCode, writeStderr } from "../adapters/process.mts";
@@ -12,6 +17,7 @@ function run(): number {
     return runCoverage({
         root: repoRootFromModule(import.meta.url),
         readFile: readTextFile,
+        exists: fileExists,
         mkdir: makeDirectory,
         copyFile,
         runCommand: (command, cwd) =>

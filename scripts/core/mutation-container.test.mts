@@ -79,6 +79,7 @@ test("mutationContainerUsage_NoArguments_PrintsContainerCommands", () => {
     assert.match(usage, /^usage: tools\/mutation\/run-container\.sh/u);
     assert.match(usage, /--foreground, -f/u);
     assert.match(usage, /--force/u);
+    assert.match(usage, /--help, -h/u);
 });
 
 test("runMutationContainerCli_Help_PrintsUsageWithoutRunningPodman", () => {

@@ -6,38 +6,80 @@ import {
 } from "./mutation-report.mts";
 import { joinPath } from "./paths.mts";
 
-/** The effects the coverage command needs. */
-export interface CoverageIo {
-    /** Repository root the declared command runs from and the report paths sit under. */
-    root: string;
+/** File effects shared by the audit command entry points. */
+interface FileIo {
     /** Read a file as UTF-8. */
     readFile: (path: string) => string;
+    /** True when a path exists. */
+    exists: (path: string) => boolean;
+    /** Write one error line. */
+    error: (line: string) => void;
+}
+
+/** The effects the coverage command needs. */
+export interface CoverageIo extends FileIo {
+    /** Repository root the declared command runs from and the report paths sit under. */
+    root: string;
     /** Create a directory, including parents. */
     mkdir: (path: string) => void;
     /** Copy one file. */
     copyFile: (from: string, to: string) => void;
     /** Run the declared shell command with inherited stdio and return its exit status. */
     runCommand: (command: string, cwd: string) => number;
-    /** Write one error line. */
-    error: (line: string) => void;
 }
 
 /** The effects the summary and baseline commands need. */
-export interface ReportIo {
+export interface ReportIo extends FileIo {
     /** The command-line arguments after the script name. */
     argv: readonly string[];
-    /** Read a file as UTF-8. */
-    readFile: (path: string) => string;
-    /** True when a path exists. */
-    exists: (path: string) => boolean;
     /** Create a directory, including parents. */
     mkdir: (path: string) => void;
     /** Write a file as UTF-8. */
     writeFile: (path: string, content: string) => void;
     /** Write one console line. */
     log: (line: string) => void;
-    /** Write one error line. */
-    error: (line: string) => void;
+}
+
+function readRequiredText(
+    io: FileIo,
+    path: string,
+    missingMessage: string,
+): string | null {
+    if (!io.exists(path)) {
+        io.error(missingMessage);
+        return null;
+    }
+    try {
+        return io.readFile(path);
+    } catch (error) {
+        io.error(`Failed to read ${path}: ${String(error)}`);
+        return null;
+    }
+}
+
+function readReport(io: FileIo, path: string): MutationReport | null {
+    const text = readRequiredText(
+        io,
+        path,
+        `Missing mutation report ${path}; run the mutation audits first.`,
+    );
+    if (text === null) {
+        return null;
+    }
+    try {
+        return JSON.parse(text) as MutationReport;
+    } catch (error) {
+        io.error(`Invalid mutation report ${path}: ${String(error)}`);
+        return null;
+    }
+}
+
+function readLcov(io: FileIo, path: string): string | null {
+    return readRequiredText(
+        io,
+        path,
+        `Missing coverage report ${path}; run mutation:coverage first.`,
+    );
 }
 
 /**
@@ -45,15 +87,26 @@ export interface ReportIo {
  * into the audit's artefact directory.
  *
  * @param io The configured root and the effects to use.
- * @returns Zero on success, two when the config declares no coverage command,
- * or the command's non-zero exit status.
+ * @returns Zero on success, one when the config or report is missing/invalid,
+ * two when the config declares no coverage command, or the command's exit status.
  */
 export function runCoverage(io: CoverageIo): number {
-    const config = JSON.parse(
-        io.readFile(joinPath(io.root, ".defined.json")),
-    ) as {
-        coverage?: { node?: { command?: string } };
-    };
+    const configPath = joinPath(io.root, ".defined.json");
+    const configText = readRequiredText(
+        io,
+        configPath,
+        `Missing .defined.json at ${configPath}`,
+    );
+    if (configText === null) {
+        return 1;
+    }
+    let config: { coverage?: { node?: { command?: string } } };
+    try {
+        config = JSON.parse(configText) as typeof config;
+    } catch (error) {
+        io.error(`Invalid .defined.json at ${configPath}: ${String(error)}`);
+        return 1;
+    }
     const command = config.coverage?.node?.command;
     if (command === undefined) {
         io.error("no coverage.node.command in .defined.json");
@@ -65,11 +118,15 @@ export function runCoverage(io: CoverageIo): number {
         io.error(`coverage command failed with status ${status}`);
         return status;
     }
+    const lcovPath = joinPath(io.root, "coverage/lcov.info");
+    if (!io.exists(lcovPath)) {
+        io.error(
+            `Missing coverage report ${lcovPath}; the coverage command must write lcov.info.`,
+        );
+        return 1;
+    }
     io.mkdir(joinPath(io.root, ".mutation-testing"));
-    io.copyFile(
-        joinPath(io.root, "coverage/lcov.info"),
-        joinPath(io.root, ".mutation-testing/lcov.info"),
-    );
+    io.copyFile(lcovPath, joinPath(io.root, ".mutation-testing/lcov.info"));
     return 0;
 }
 
@@ -91,7 +148,8 @@ function dryRunNetMs(io: ReportIo, logPath: string | undefined): number | null {
  * summary markdown and survivor ledger.
  *
  * @param io The arguments and the effects to use.
- * @returns Zero on success, two when a required argument is missing.
+ * @returns Zero on success, two when a required argument is missing, or one
+ * when a required report is missing or malformed.
  */
 export function runSummary(io: ReportIo): number {
     const [reportPath, lcovPath, outDir, logPath] = io.argv;
@@ -106,10 +164,17 @@ export function runSummary(io: ReportIo): number {
         return 2;
     }
 
-    const report = JSON.parse(io.readFile(reportPath)) as MutationReport;
+    const report = readReport(io, reportPath);
+    if (report === null) {
+        return 1;
+    }
+    const lcov = readLcov(io, lcovPath);
+    if (lcov === null) {
+        return 1;
+    }
     const summary = summariseMutation({
         report,
-        lcov: io.readFile(lcovPath),
+        lcov,
         dryRunNetMs: dryRunNetMs(io, logPath),
     });
 
@@ -127,7 +192,8 @@ export function runSummary(io: ReportIo): number {
  * lcov and optional run log.
  *
  * @param io The arguments and the effects to use.
- * @returns Zero on success, two when a required argument is missing.
+ * @returns Zero on success, two when a required argument is missing, or one
+ * when a required report is missing or malformed.
  */
 export function runBaseline(io: ReportIo): number {
     const [corePath, adaptersPath, scriptsPath, lcovPath, outPath, logPath] =
@@ -145,14 +211,26 @@ export function runBaseline(io: ReportIo): number {
         return 2;
     }
 
+    const core = readReport(io, corePath);
+    if (core === null) {
+        return 1;
+    }
+    const adapters = readReport(io, adaptersPath);
+    if (adapters === null) {
+        return 1;
+    }
+    const scripts = readReport(io, scriptsPath);
+    if (scripts === null) {
+        return 1;
+    }
+    const lcov = readLcov(io, lcovPath);
+    if (lcov === null) {
+        return 1;
+    }
     const markdown = renderMutationBaseline(
+        { core, adapters, scripts },
         {
-            core: JSON.parse(io.readFile(corePath)) as MutationReport,
-            adapters: JSON.parse(io.readFile(adaptersPath)) as MutationReport,
-            scripts: JSON.parse(io.readFile(scriptsPath)) as MutationReport,
-        },
-        {
-            lcov: io.readFile(lcovPath),
+            lcov,
             dryRunNetMs: dryRunNetMs(io, logPath),
         },
     );

@@ -1,4 +1,8 @@
 import type { CommandRunner } from "./command.mts";
+import {
+    DEFAULT_MUTATION_CONCURRENCY,
+    parseMutationConcurrency,
+} from "./mutation-concurrency.mts";
 
 /** Default local image tag for the containerised mutation audit. */
 export const DEFAULT_MUTATION_IMAGE = "csharp-template-mutation:local";
@@ -31,6 +35,8 @@ export interface MutationContainerEnvironment {
     hostTmp: string;
     /** Container temp directory used as TMPDIR. */
     auditTmp: string;
+    /** Raw MUTATION_CONCURRENCY setting; unset uses the default. */
+    concurrency: string | undefined;
     /** Invoking user id mapped into the container. */
     uid: number;
     /** Invoking group id mapped into the container. */
@@ -56,7 +62,9 @@ export function mutationContainerUsage(): string {
         "\n" +
         "  --foreground, -f  run attached and remove the container on exit\n" +
         "  --force           forward --force to Stryker, ignoring the incremental cache\n" +
-        "  --help, -h        print this message\n"
+        "  --help, -h        print this message\n" +
+        "\n" +
+        `MUTATION_CONCURRENCY sets Stryker workers and container caps (default ${DEFAULT_MUTATION_CONCURRENCY}).\n`
     );
 }
 
@@ -103,6 +111,7 @@ export function parseMutationContainerArgs(
  * @param input.auditTmp The container temp path used as TMPDIR.
  * @param input.foreground Whether to run attached and remove on exit.
  * @param input.force Whether to forward --force to StrykerJS.
+ * @param input.concurrency Resolved Stryker worker count and container cap size.
  * @returns The podman arguments, starting with `run`.
  */
 export function mutationContainerRunArgs(input: {
@@ -115,6 +124,7 @@ export function mutationContainerRunArgs(input: {
     readonly auditTmp: string;
     readonly foreground: boolean;
     readonly force: boolean;
+    readonly concurrency: number;
 }): string[] {
     const auditCommand = ["bash", "tools/mutation/run-audit.sh"];
     if (input.force) {
@@ -129,10 +139,10 @@ export function mutationContainerRunArgs(input: {
         "--userns=keep-id",
         "--user",
         `${input.uid}:${input.gid}`,
-        "--cpus=4",
-        "--memory=4g",
-        "--memory-swap=4g",
-        "--pids-limit=512",
+        `--cpus=${input.concurrency}`,
+        `--memory=${input.concurrency}g`,
+        `--memory-swap=${input.concurrency}g`,
+        `--pids-limit=${input.concurrency * 128}`,
         "-v",
         `${input.repoRoot}:/work:rw`,
         "-v",
@@ -143,6 +153,8 @@ export function mutationContainerRunArgs(input: {
         "HOME=/tmp",
         "-e",
         `TMPDIR=${input.auditTmp}`,
+        "-e",
+        `MUTATION_CONCURRENCY=${input.concurrency}`,
         input.image,
         ...auditCommand,
     ];
@@ -219,6 +231,11 @@ export function runMutationContainerCli(
         );
         return 2;
     }
+    const concurrency = parseMutationConcurrency(environment.concurrency);
+    if (concurrency.kind === "error") {
+        environment.stderr.write(`${concurrency.message}\n`);
+        return 2;
+    }
 
     const imageStatus = checkImage(environment);
     if (imageStatus !== null) {
@@ -240,6 +257,7 @@ export function runMutationContainerCli(
         auditTmp: environment.auditTmp,
         foreground: command.foreground,
         force: command.force,
+        concurrency: concurrency.concurrency,
     });
     if (command.foreground) {
         return environment.runner("podman", podmanArgs, {

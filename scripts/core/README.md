@@ -27,6 +27,8 @@ the process; those effects live in `../adapters/`.
 - `mutation-report.mts` — Stryker report parsing, rich script baseline/summary
   rendering and lcov/dry-run inputs.
 - `mutation-commands.mts` — coverage, summary and baseline command wiring.
+- `mutation-concurrency.mts` — shared `MUTATION_CONCURRENCY` parser and default
+  (`4`) used by Stryker.NET, StrykerJS and the container caps.
 - `mutation-container.mts`, `mutation-audit.mts` — podman container wrapper and
   full-audit orchestration decisions.
 - `dev-setup.mts` — template rename/bootstrap logic and pure helpers.

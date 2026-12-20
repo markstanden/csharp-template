@@ -1,5 +1,14 @@
 // Audit-only StrykerJS config for the script tooling (core + adapters).
 // Run from the repository root via the npm scripts in tools/mutation/package.json.
+import { parseMutationConcurrency } from "../../scripts/core/mutation-concurrency.mts";
+
+const parsedConcurrency = parseMutationConcurrency(
+    process.env.MUTATION_CONCURRENCY,
+);
+if (parsedConcurrency.kind === "error") {
+    throw new Error(parsedConcurrency.message);
+}
+
 export default {
     testRunner: "tap",
     tap: {
@@ -15,7 +24,7 @@ export default {
     ],
     coverageAnalysis: "perTest",
     reporters: ["json", "clear-text"],
-    concurrency: 4,
+    concurrency: parsedConcurrency.concurrency,
     timeoutMS: 10000,
     timeoutFactor: 0.1,
     dryRunTimeoutMinutes: 10,

@@ -16,8 +16,10 @@ interface RecordedCall {
 
 function fakeEnvironment({
     failOn,
+    env = { PATH: "/usr/bin" },
 }: {
     failOn?: string;
+    env?: NodeJS.ProcessEnv;
 } = {}): {
     environment: MutationEnvironment;
     calls: RecordedCall[];
@@ -56,7 +58,7 @@ function fakeEnvironment({
                     outputDir: "/repo/.mutation-testing/adapters",
                 },
             ],
-            env: { PATH: "/usr/bin" },
+            env,
             runner,
             stdout: { write: (chunk) => stdout.push(chunk) },
             stderr: { write: (chunk) => stderr.push(chunk) },
@@ -94,6 +96,8 @@ test("runMutationCli_Run_RestoresToolsThenRunsEveryTargetUnderItsTestProject", (
                     "/repo/tools/mutation/stryker-core.json",
                     "--output",
                     "/repo/.mutation-testing/core",
+                    "--concurrency",
+                    "4",
                     "--mutation-level",
                     "Advanced",
                 ],
@@ -103,6 +107,8 @@ test("runMutationCli_Run_RestoresToolsThenRunsEveryTargetUnderItsTestProject", (
                     "/repo/tools/mutation/stryker-adapters.json",
                     "--output",
                     "/repo/.mutation-testing/adapters",
+                    "--concurrency",
+                    "4",
                     "--mutation-level",
                     "Advanced",
                 ],
@@ -154,6 +160,8 @@ test("runMutationCli_NoArguments_PassesNoExtraStrykerArguments", () => {
                     "/repo/tools/mutation/stryker-core.json",
                     "--output",
                     "/repo/.mutation-testing/core",
+                    "--concurrency",
+                    "4",
                 ],
                 [
                     "stryker",
@@ -161,10 +169,61 @@ test("runMutationCli_NoArguments_PassesNoExtraStrykerArguments", () => {
                     "/repo/tools/mutation/stryker-adapters.json",
                     "--output",
                     "/repo/.mutation-testing/adapters",
+                    "--concurrency",
+                    "4",
                 ],
             ],
         },
     );
+});
+
+test("runMutationCli_ConcurrencySetting_ForwardsValueToEveryTarget", () => {
+    // Arrange
+    const fake = fakeEnvironment({
+        env: { PATH: "/usr/bin", MUTATION_CONCURRENCY: "8" },
+    });
+
+    // Act
+    const code = runMutationCli(fake.environment);
+
+    // Assert
+    assert.deepEqual(
+        {
+            code,
+            concurrencyArgs: fake.calls
+                .filter(
+                    (call) =>
+                        call.command === "dotnet" && call.args[0] === "stryker",
+                )
+                .map((call) => call.args.slice(-2)),
+        },
+        {
+            code: 0,
+            concurrencyArgs: [
+                ["--concurrency", "8"],
+                ["--concurrency", "8"],
+            ],
+        },
+    );
+});
+
+test("runMutationCli_InvalidConcurrency_ReturnsTwoWithoutRunningCommands", () => {
+    // Arrange
+    const fake = fakeEnvironment({
+        env: { PATH: "/usr/bin", MUTATION_CONCURRENCY: "-1" },
+    });
+
+    // Act
+    const code = runMutationCli(fake.environment);
+
+    // Assert
+    assert.equal(code, 2);
+    assert.equal(fake.calls.length, 0);
+    assert.match(
+        fake.stderr.join(""),
+        /^MUTATION_CONCURRENCY must be a positive integer; got: /u,
+    );
+    assert.match(fake.stderr.join(""), /got: -1\n$/u);
 });
 
 test("runMutationCli_RestoreFailure_SkipsStrykerAndReportsAbort", () => {
@@ -215,7 +274,8 @@ test("runMutationCli_Help_PrintsUsageWithoutRunningCommands", () => {
             calls: 0,
             usage:
                 "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
-                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n",
+                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n" +
+                "MUTATION_CONCURRENCY sets Stryker workers (default 4); an invalid value exits 2.\n",
         },
     );
 });
@@ -235,7 +295,8 @@ test("runMutationCli_ShortHelp_PrintsUsageWithoutRunningCommands", () => {
             calls: 0,
             usage:
                 "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
-                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n",
+                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n" +
+                "MUTATION_CONCURRENCY sets Stryker workers (default 4); an invalid value exits 2.\n",
         },
     );
 });

@@ -12,8 +12,8 @@ namespace __dotnet_template__.Architecture.Tests;
 /// </summary>
 public sealed class CoreArchitectureTests
 {
-    private static readonly Assembly CoreAssembly = typeof(Greeter).Assembly;
-    private static readonly string AdaptersNamespace =
+    private static readonly Assembly _coreAssembly = typeof(Greeter).Assembly;
+    private static readonly string _adaptersNamespace =
         typeof(TextWriterGreetingSink).Namespace
         ?? throw new InvalidOperationException("The adapters namespace is required.");
 
@@ -27,7 +27,7 @@ public sealed class CoreArchitectureTests
     public void CoreTypes_InCoreAssembly_ReferenceNoForbiddenNamespace(string forbiddenNamespace)
     {
         // Act
-        var result = Types.InAssembly(CoreAssembly)
+        ArchitectureResult result = Types.InAssembly(_coreAssembly)
             .ShouldNot()
             .HaveDependencyOn(forbiddenNamespace)
             .GetResult();
@@ -41,9 +41,9 @@ public sealed class CoreArchitectureTests
     public void CoreTypes_InCoreAssembly_ReferenceNoAdapterTypes()
     {
         // Act
-        var result = Types.InAssembly(CoreAssembly)
+        ArchitectureResult result = Types.InAssembly(_coreAssembly)
             .ShouldNot()
-            .HaveDependencyOn(AdaptersNamespace)
+            .HaveDependencyOn(_adaptersNamespace)
             .GetResult();
 
         // Assert

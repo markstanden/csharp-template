@@ -1,5 +1,8 @@
 import type { CommandRunner } from "./command.mts";
-import { parseMutationConcurrency } from "./mutation-concurrency.mts";
+import {
+    DEFAULT_MUTATION_CONCURRENCY,
+    parseMutationConcurrency,
+} from "./mutation-concurrency.mts";
 
 /** One production project's audit-only Stryker.NET target. */
 export interface MutationTarget {
@@ -44,7 +47,8 @@ export function runMutationCli(
         environment.stdout.write(
             "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
                 "Audit-only Stryker.NET runs; reports land under " +
-                ".mutation-testing/<target>/reports/.\n",
+                ".mutation-testing/<target>/reports/.\n" +
+                `MUTATION_CONCURRENCY sets Stryker workers (default ${DEFAULT_MUTATION_CONCURRENCY}); an invalid value exits 2.\n`,
         );
         return 0;
     }

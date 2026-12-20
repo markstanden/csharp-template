@@ -84,7 +84,10 @@ test("mutationContainerUsage_NoArguments_PrintsContainerCommands", () => {
     assert.match(usage, /--foreground, -f/u);
     assert.match(usage, /--force/u);
     assert.match(usage, /--help, -h/u);
-    assert.match(usage, /MUTATION_CONCURRENCY/u);
+    assert.match(
+        usage,
+        /MUTATION_CONCURRENCY sets Stryker workers and container caps \(default 4\)\./u,
+    );
 });
 
 test("runMutationContainerCli_Help_PrintsUsageWithoutRunningPodman", () => {
@@ -305,18 +308,13 @@ test("runMutationContainerCli_InvalidConcurrency_ReturnsTwoWithoutRunningPodman"
     const status = runMutationContainerCli(fake.environment);
 
     // Assert
-    assert.deepEqual(
-        {
-            status,
-            calls: fake.calls.length,
-            error: fake.stderr.join(""),
-        },
-        {
-            status: 2,
-            calls: 0,
-            error: "MUTATION_CONCURRENCY must be a positive integer; got: -1\n",
-        },
+    assert.equal(status, 2);
+    assert.equal(fake.calls.length, 0);
+    assert.match(
+        fake.stderr.join(""),
+        /^MUTATION_CONCURRENCY must be a positive integer; got: /u,
     );
+    assert.match(fake.stderr.join(""), /got: -1\n$/u);
 });
 
 test("runMutationContainerCli_StaleContainerRemovalFailure_ReturnsFailure", () => {

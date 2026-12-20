@@ -217,18 +217,13 @@ test("runMutationCli_InvalidConcurrency_ReturnsTwoWithoutRunningCommands", () =>
     const code = runMutationCli(fake.environment);
 
     // Assert
-    assert.deepEqual(
-        {
-            code,
-            calls: fake.calls.length,
-            error: fake.stderr.join(""),
-        },
-        {
-            code: 2,
-            calls: 0,
-            error: "MUTATION_CONCURRENCY must be a positive integer; got: -1\n",
-        },
+    assert.equal(code, 2);
+    assert.equal(fake.calls.length, 0);
+    assert.match(
+        fake.stderr.join(""),
+        /^MUTATION_CONCURRENCY must be a positive integer; got: /u,
     );
+    assert.match(fake.stderr.join(""), /got: -1\n$/u);
 });
 
 test("runMutationCli_RestoreFailure_SkipsStrykerAndReportsAbort", () => {
@@ -279,7 +274,8 @@ test("runMutationCli_Help_PrintsUsageWithoutRunningCommands", () => {
             calls: 0,
             usage:
                 "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
-                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n",
+                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n" +
+                "MUTATION_CONCURRENCY sets Stryker workers (default 4); an invalid value exits 2.\n",
         },
     );
 });
@@ -299,7 +295,8 @@ test("runMutationCli_ShortHelp_PrintsUsageWithoutRunningCommands", () => {
             calls: 0,
             usage:
                 "Usage: ./tools/mutation/run.sh [-- <stryker-options>]\n" +
-                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n",
+                "Audit-only Stryker.NET runs; reports land under .mutation-testing/<target>/reports/.\n" +
+                "MUTATION_CONCURRENCY sets Stryker workers (default 4); an invalid value exits 2.\n",
         },
     );
 });

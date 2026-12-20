@@ -26,6 +26,24 @@ export function entryPath(): string | undefined {
 }
 
 /**
+ * Return the current user's id, or -1 when the platform does not expose it.
+ *
+ * @returns The process user id.
+ */
+export function currentUserId(): number {
+    return typeof process.getuid === "function" ? process.getuid() : -1;
+}
+
+/**
+ * Return the current user's group id, or -1 when the platform does not expose it.
+ *
+ * @returns The process group id.
+ */
+export function currentGroupId(): number {
+    return typeof process.getgid === "function" ? process.getgid() : -1;
+}
+
+/**
  * Return the arguments after the script path.
  *
  * @returns The command-line arguments.

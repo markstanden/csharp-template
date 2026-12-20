@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+import { processEnvironment } from "../adapters/env.mts";
+import { makeDirectory } from "../adapters/fs.mts";
+import { isMainModuleEntry } from "../adapters/main-module.mts";
+import { repoRootFromModule } from "../adapters/paths.mts";
+import {
+    currentGroupId,
+    currentUserId,
+    entryArgs,
+    entryPath,
+    setExitCode,
+    writeStderr,
+    writeStdout,
+} from "../adapters/process.mts";
+import { createCommandRunner } from "../adapters/subprocess.mts";
+import {
+    DEFAULT_MUTATION_CONTAINER,
+    DEFAULT_MUTATION_IMAGE,
+    MUTATION_AUDIT_TMP,
+    runMutationContainerCli,
+} from "../core/mutation-container.mts";
+
+function run(metaUrl: string): number {
+    const env = processEnvironment();
+    return runMutationContainerCli({
+        root: repoRootFromModule(metaUrl),
+        args: entryArgs(),
+        image: env.MUTATION_IMAGE ?? DEFAULT_MUTATION_IMAGE,
+        name: env.MUTATION_CONTAINER ?? DEFAULT_MUTATION_CONTAINER,
+        auditTmp: MUTATION_AUDIT_TMP,
+        uid: currentUserId(),
+        gid: currentGroupId(),
+        runner: createCommandRunner(),
+        mkdir: makeDirectory,
+        stdout: { write: writeStdout },
+        stderr: { write: writeStderr },
+    });
+}
+
+if (isMainModuleEntry(entryPath(), import.meta.url)) {
+    setExitCode(run(import.meta.url));
+}

@@ -1,0 +1,256 @@
+import type { CommandRunner } from "./command.mts";
+
+/** Default local image tag for the containerised mutation audit. */
+export const DEFAULT_MUTATION_IMAGE = "csharp-template-mutation:local";
+/** Default podman container name for the mutation audit. */
+export const DEFAULT_MUTATION_CONTAINER = "csharp-template-mutation";
+/** Host and container path used for the disk-backed mutation temp directory. */
+export const MUTATION_AUDIT_TMP = "/var/tmp/mutation-audit";
+
+/** Parsed run-container.sh arguments. */
+export type MutationContainerCommand =
+    | { readonly kind: "help" }
+    | { readonly kind: "error"; readonly message: string }
+    | {
+          readonly kind: "run";
+          readonly foreground: boolean;
+          readonly force: boolean;
+      };
+
+/** Injected effects for the container runner CLI. */
+export interface MutationContainerEnvironment {
+    /** Repository root mounted at /work. */
+    root: string;
+    /** Arguments after the script name. */
+    args: readonly string[];
+    /** Image tag to run. */
+    image: string;
+    /** Container name to create. */
+    name: string;
+    /** Host temp path mounted and used as TMPDIR. */
+    auditTmp: string;
+    /** Invoking user id mapped into the container. */
+    uid: number;
+    /** Invoking group id mapped into the container. */
+    gid: number;
+    /** Command runner for podman. */
+    runner: CommandRunner;
+    /** Create a directory on the host. */
+    mkdir: (path: string) => void;
+    /** Standard output stream. */
+    stdout: { write: (chunk: string) => void };
+    /** Standard error stream. */
+    stderr: { write: (chunk: string) => void };
+}
+
+/**
+ * The run-container.sh usage text.
+ *
+ * @returns The usage message.
+ */
+export function mutationContainerUsage(): string {
+    return (
+        "usage: tools/mutation/run-container.sh [--foreground|-f] [--force] [--help]\n" +
+        "\n" +
+        "  --foreground, -f  run attached and remove the container on exit\n" +
+        "  --force           forward --force to Stryker, ignoring the incremental cache\n" +
+        "  --help            print this message\n"
+    );
+}
+
+/**
+ * Parse the container wrapper's arguments.
+ *
+ * @param args The arguments after the script name.
+ * @returns The parsed command or an error message.
+ */
+export function parseMutationContainerArgs(
+    args: readonly string[],
+): MutationContainerCommand {
+    let foreground = false;
+    let force = false;
+    for (const arg of args) {
+        switch (arg) {
+            case "--foreground":
+            case "-f":
+                foreground = true;
+                break;
+            case "--force":
+                force = true;
+                break;
+            case "--help":
+            case "-h":
+                return { kind: "help" };
+            default:
+                return { kind: "error", message: `unknown argument: ${arg}` };
+        }
+    }
+    return { kind: "run", foreground, force };
+}
+
+/**
+ * Build the complete podman command for one mutation audit run.
+ *
+ * @param input The container settings and audit flags.
+ * @param input.image The image tag to run.
+ * @param input.name The container name to create.
+ * @param input.repoRoot The host repository root mounted at /work.
+ * @param input.uid The invoking user id mapped into the container.
+ * @param input.gid The invoking group id mapped into the container.
+ * @param input.auditTmp The host temp path mounted and used as TMPDIR.
+ * @param input.foreground Whether to run attached and remove on exit.
+ * @param input.force Whether to forward --force to StrykerJS.
+ * @returns The podman arguments, starting with `run`.
+ */
+export function mutationContainerRunArgs(input: {
+    readonly image: string;
+    readonly name: string;
+    readonly repoRoot: string;
+    readonly uid: number;
+    readonly gid: number;
+    readonly auditTmp: string;
+    readonly foreground: boolean;
+    readonly force: boolean;
+}): string[] {
+    const auditCommand = ["bash", "tools/mutation/run-audit.sh"];
+    if (input.force) {
+        auditCommand.push("--force");
+    }
+    return [
+        "run",
+        ...(input.foreground ? ["--rm"] : ["-d"]),
+        "--name",
+        input.name,
+        "--init",
+        "--userns=keep-id",
+        "--user",
+        `${input.uid}:${input.gid}`,
+        "--cpus=4",
+        "--memory=4g",
+        "--memory-swap=4g",
+        "--pids-limit=512",
+        "-v",
+        `${input.repoRoot}:/work:rw`,
+        "-v",
+        `${input.auditTmp}:${input.auditTmp}:rw`,
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        `TMPDIR=${input.auditTmp}`,
+        input.image,
+        ...auditCommand,
+    ];
+}
+
+/** Check the image exists, writing the build hint when it is missing. */
+function checkImage(environment: MutationContainerEnvironment): number | null {
+    const imageCheck = environment.runner(
+        "podman",
+        ["image", "exists", environment.image],
+        { cwd: environment.root },
+    );
+    if (imageCheck.status !== 0) {
+        environment.stderr.write(
+            `missing image ${environment.image}; build it with: podman build -t ${environment.image} tools/mutation\n`,
+        );
+        return 1;
+    }
+    return null;
+}
+
+/** Check for an existing container, refusing a running one and removing a stale one. */
+function prepareContainer(
+    environment: MutationContainerEnvironment,
+): number | null {
+    const containerCheck = environment.runner(
+        "podman",
+        ["container", "exists", environment.name],
+        { cwd: environment.root },
+    );
+    if (containerCheck.status !== 0) {
+        return null;
+    }
+    const inspect = environment.runner(
+        "podman",
+        ["inspect", "--format", "{{.State.Running}}", environment.name],
+        { cwd: environment.root },
+    );
+    if (inspect.status === 0 && inspect.stdout.trim() === "true") {
+        environment.stderr.write(
+            `mutation container ${environment.name} is already running\n`,
+        );
+        return 1;
+    }
+    const remove = environment.runner("podman", ["rm", environment.name], {
+        cwd: environment.root,
+    });
+    if (remove.status !== 0) {
+        environment.stderr.write(
+            `failed to remove stale mutation container ${environment.name}\n`,
+        );
+        return remove.status;
+    }
+    return null;
+}
+
+/**
+ * Run the mutation audit in a detached, resource-capped podman container.
+ *
+ * @param environment The repository, container settings, runner and streams.
+ * @returns Zero on success, or the first failing command's status.
+ */
+export function runMutationContainerCli(
+    environment: MutationContainerEnvironment,
+): number {
+    const command = parseMutationContainerArgs(environment.args);
+    if (command.kind === "help") {
+        environment.stdout.write(mutationContainerUsage());
+        return 0;
+    }
+    if (command.kind === "error") {
+        environment.stderr.write(
+            `${command.message}\n${mutationContainerUsage()}`,
+        );
+        return 2;
+    }
+
+    const imageStatus = checkImage(environment);
+    if (imageStatus !== null) {
+        return imageStatus;
+    }
+    const containerStatus = prepareContainer(environment);
+    if (containerStatus !== null) {
+        return containerStatus;
+    }
+
+    environment.mkdir(environment.auditTmp);
+    const podmanArgs = mutationContainerRunArgs({
+        image: environment.image,
+        name: environment.name,
+        repoRoot: environment.root,
+        uid: environment.uid,
+        gid: environment.gid,
+        auditTmp: environment.auditTmp,
+        foreground: command.foreground,
+        force: command.force,
+    });
+    if (command.foreground) {
+        return environment.runner("podman", podmanArgs, {
+            cwd: environment.root,
+            stream: true,
+        }).status;
+    }
+    const started = environment.runner("podman", podmanArgs, {
+        cwd: environment.root,
+    });
+    if (started.status !== 0) {
+        return started.status;
+    }
+    environment.stdout.write(
+        `started ${environment.name}; follow logs: podman logs -f ${environment.name}\n` +
+            `stop gracefully: podman stop -t 120 ${environment.name}\n`,
+    );
+    return 0;
+}

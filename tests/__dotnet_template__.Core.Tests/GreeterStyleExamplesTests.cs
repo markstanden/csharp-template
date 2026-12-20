@@ -6,7 +6,7 @@ namespace __dotnet_template__.Core.Tests;
 public sealed class GreeterStyleExamplesTests
 {
     [Fact]
-    public void Format_WithName_ReturnsPrefixedGreeting()
+    public void Format_Name_ReturnsPrefixedGreeting()
     {
         // Arrange
         GreeterStyleExamples formatter = new(prefix: "Hi");
@@ -19,7 +19,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void Prefix_WithConfiguredPrefix_ReturnsPrefix()
+    public void Prefix_ConfiguredPrefix_ReturnsPrefix()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Welcome");
@@ -45,7 +45,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void Suffix_WithNull_ThrowsArgumentNullException()
+    public void Suffix_Null_ThrowsArgumentNullException()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hi");
@@ -73,7 +73,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void Indexer_WithPrefixIndex_ReturnsCharacter()
+    public void Indexer_PrefixIndex_ReturnsCharacter()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hello");
@@ -86,7 +86,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void LocalGreeting_WithName_ReturnsLocalConstantGreeting()
+    public void LocalGreeting_Name_ReturnsLocalConstantGreeting()
     {
         // Act
         string result = GreeterStyleExamples.LocalGreeting("Ada");
@@ -96,7 +96,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void CastToCount_WithBoxedInteger_ReturnsValue()
+    public void CastToCount_BoxedInteger_ReturnsValue()
     {
         // Act
         int result = GreeterStyleExamples.CastToCount(42);
@@ -106,7 +106,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void ChooseStyle_WithFormalTrue_SetsFullStopSuffix()
+    public void ChooseStyle_FormalTrue_SetsFullStopSuffix()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hi");
@@ -119,7 +119,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void ChooseStyle_WithFormalFalse_SetsCasualTag()
+    public void ChooseStyle_FormalFalse_SetsCasualTag()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hi");
@@ -132,7 +132,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void IsWeightedMatch_WithZeroScores_ReturnsFalse()
+    public void IsWeightedMatch_ZeroScores_ReturnsFalse()
     {
         // Act
         bool result = GreeterStyleExamples.IsWeightedMatch(0, 0);
@@ -142,7 +142,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void IsWeightedMatch_WithPositiveWeightedScore_ReturnsTrue()
+    public void IsWeightedMatch_PositiveWeightedScore_ReturnsTrue()
     {
         // Act
         bool result = GreeterStyleExamples.IsWeightedMatch(2, 0);
@@ -152,7 +152,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void IsWeightedMatch_WithNegativeWeightedScore_ReturnsFalse()
+    public void IsWeightedMatch_NegativeWeightedScore_ReturnsFalse()
     {
         // Act
         bool result = GreeterStyleExamples.IsWeightedMatch(-5, 0);
@@ -162,7 +162,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void CreateOptions_WithPrefix_ReturnsInitialisedOptions()
+    public void CreateOptions_Prefix_ReturnsInitialisedOptions()
     {
         // Act
         GreetingOptions options = GreeterStyleExamples.CreateOptions("Hi");
@@ -172,7 +172,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void PrefixAliases_WithNoArguments_ReturnsStandardAliases()
+    public void PrefixAliases_NoArguments_ReturnsStandardAliases()
     {
         // Act
         IReadOnlyDictionary<string, string> aliases =
@@ -188,7 +188,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void JoinTuple_WithPrefixAndName_ReturnsBothElements()
+    public void JoinTuple_TwoElements_ReturnsBothElements()
     {
         // Act
         string result = GreeterStyleExamples.JoinTuple("Hi", "Ada");
@@ -198,7 +198,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void AnonymousSummary_WithPrefixAndName_DescribesPair()
+    public void AnonymousSummary_TwoFields_DescribesPair()
     {
         // Act
         string result = GreeterStyleExamples.AnonymousSummary("Hi", "Ada");
@@ -208,7 +208,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void CandidateLength_WithCandidate_ReturnsLength()
+    public void CandidateLength_Candidate_ReturnsLength()
     {
         // Act
         int? result = GreeterStyleExamples.CandidateLength("Hi");
@@ -218,7 +218,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void CandidateLength_WithNull_ReturnsNull()
+    public void CandidateLength_Null_ReturnsNull()
     {
         // Act
         int? result = GreeterStyleExamples.CandidateLength(null);
@@ -228,7 +228,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void IsMissing_WithNull_ReturnsTrue()
+    public void IsMissing_Null_ReturnsTrue()
     {
         // Act
         bool result = GreeterStyleExamples.IsMissing(null);
@@ -238,7 +238,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void IsMissing_WithText_ReturnsFalse()
+    public void IsMissing_Text_ReturnsFalse()
     {
         // Act
         bool result = GreeterStyleExamples.IsMissing("Hi");
@@ -248,7 +248,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void ResolvePrefix_WithCandidate_ReturnsCandidate()
+    public void ResolvePrefix_Candidate_ReturnsCandidate()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hello");
@@ -261,7 +261,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void ResolvePrefix_WithNull_ReturnsConfiguredPrefix()
+    public void ResolvePrefix_Null_ReturnsConfiguredPrefix()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hello");
@@ -274,7 +274,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void RequireText_WithText_ReturnsText()
+    public void RequireText_Text_ReturnsText()
     {
         // Act
         string result = GreeterStyleExamples.RequireText("Hi");
@@ -284,7 +284,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void RequireText_WithNull_ThrowsArgumentNullException()
+    public void RequireText_Null_ThrowsArgumentNullException()
     {
         // Act
         Action act = () => GreeterStyleExamples.RequireText(null);
@@ -299,7 +299,7 @@ public sealed class GreeterStyleExamplesTests
     [Theory]
     [InlineData(true, "Dear")]
     [InlineData(false, "Hi")]
-    public void AssignLabel_WithFormalFlag_ReturnsSelectedLabel(bool formal, string expected)
+    public void AssignLabel_FormalFlag_ReturnsSelectedLabel(bool formal, string expected)
     {
         // Act
         string result = GreeterStyleExamples.AssignLabel(formal);
@@ -312,7 +312,7 @@ public sealed class GreeterStyleExamplesTests
     [Theory]
     [InlineData(true, "Good day")]
     [InlineData(false, "Hello")]
-    public void ReturnGreeting_WithFormalFlag_ReturnsSelectedGreeting(bool formal, string expected)
+    public void ReturnGreeting_FormalFlag_ReturnsSelectedGreeting(bool formal, string expected)
     {
         // Act
         string result = GreeterStyleExamples.ReturnGreeting(formal);
@@ -322,7 +322,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void TextLength_WithString_ReturnsLength()
+    public void TextLength_String_ReturnsLength()
     {
         // Act
         int result = GreeterStyleExamples.TextLength("Hello");
@@ -332,7 +332,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void TextLength_WithNonString_ReturnsZero()
+    public void TextLength_NonString_ReturnsZero()
     {
         // Act
         int result = GreeterStyleExamples.TextLength(42);
@@ -342,7 +342,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void ParseCount_WithNumber_ReturnsParsedCount()
+    public void ParseCount_Number_ReturnsParsedCount()
     {
         // Act
         int result = GreeterStyleExamples.ParseCount("42");
@@ -352,7 +352,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void ParseCount_WithNonNumber_ReturnsZero()
+    public void ParseCount_NonNumber_ReturnsZero()
     {
         // Act
         int result = GreeterStyleExamples.ParseCount("not a number");
@@ -362,7 +362,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void InvokeGreeting_WithFactory_ReturnsFactoryResult()
+    public void InvokeGreeting_Factory_ReturnsFactoryResult()
     {
         // Act
         string result = GreeterStyleExamples.InvokeGreeting(() => "Hi");
@@ -372,7 +372,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void InvokeGreeting_WithNull_ReturnsEmptyString()
+    public void InvokeGreeting_Null_ReturnsEmptyString()
     {
         // Act
         string result = GreeterStyleExamples.InvokeGreeting(null);
@@ -382,7 +382,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void DecorateName_WithName_ReturnsDecoratedName()
+    public void DecorateName_Name_ReturnsDecoratedName()
     {
         // Act
         string result = GreeterStyleExamples.DecorateName("Ada");
@@ -392,7 +392,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void LocalFunctionGreeting_WithName_ReturnsGreeting()
+    public void LocalFunctionGreeting_Name_ReturnsGreeting()
     {
         // Act
         string result = GreeterStyleExamples.LocalFunctionGreeting("Ada");
@@ -402,7 +402,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void OperatorPlus_WithTwoExamples_CombinesPrefixes()
+    public void OperatorAddition_TwoExamples_CombinesPrefixes()
     {
         // Arrange
         GreeterStyleExamples left = new(prefix: "Hi");
@@ -416,7 +416,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void LongNames_WithMixedNames_ReturnsOnlyLongNames()
+    public void LongNames_MixedNames_ReturnsOnlyLongNames()
     {
         // Arrange
         IReadOnlyList<string> names = ["Ada", "Grace", "Al"];
@@ -429,7 +429,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void DescribeCode_WithZero_SetsZeroSuffix()
+    public void DescribeCode_Zero_SetsZeroSuffix()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hi");
@@ -442,7 +442,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void DescribeCode_WithNonZero_SetsOtherTag()
+    public void DescribeCode_NonZero_SetsOtherTag()
     {
         // Arrange
         GreeterStyleExamples examples = new(prefix: "Hi");
@@ -455,7 +455,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void SafeInvoke_WithWorkingFactory_ReturnsGreeting()
+    public void SafeInvoke_WorkingFactory_ReturnsGreeting()
     {
         // Arrange
         GreeterStyleExamples examples = new();
@@ -468,7 +468,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void SafeInvoke_WithThrowingFactory_ReturnsFallback()
+    public void SafeInvoke_ThrowingFactory_ReturnsFallback()
     {
         // Arrange
         GreeterStyleExamples examples = new();
@@ -482,7 +482,7 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void SafeInvoke_WithNullFactory_ThrowsArgumentNullException()
+    public void SafeInvoke_NullFactory_ThrowsArgumentNullException()
     {
         // Arrange
         GreeterStyleExamples examples = new();
@@ -497,12 +497,14 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void GreeterStyleExamples_WithWhitespacePrefix_ThrowsArgumentException()
+    public void GreeterStyleExamples_WhitespacePrefix_ThrowsArgumentException()
     {
         // Act
         Action act = () => _ = new GreeterStyleExamples(prefix: " ");
 
         // Assert
-        act.ShouldThrow<ArgumentException>();
+        ArgumentException exception =
+            act.ShouldThrow<ArgumentException>();
+        exception.ParamName.ShouldBe("prefix");
     }
 }

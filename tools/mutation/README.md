@@ -25,22 +25,27 @@ The wrapper defaults to detached podman mode so an interactive client restart
 cannot cancel a long audit. It mounts the host checkout at `/work` and host
 `/var/tmp/mutation-audit` at the dedicated container path `/mutation-tmp` used
 as `TMPDIR`, runs with `HOME=/tmp`, `--init`, `--userns=keep-id`, the invoking
-uid/gid, and caps matching the config concurrency of 4:
+uid/gid, and caps derived from `MUTATION_CONCURRENCY` (`N`, default `4`):
 
-| Setting         | Value | Why                                                      |
-| --------------- | ----- | -------------------------------------------------------- |
-| `--cpus`        | `4`   | Matches `concurrency: 4` in both Stryker configurations. |
-| `--memory`      | `4g`  | Keeps both language runtimes plus test hosts bounded.    |
-| `--memory-swap` | `4g`  | Disables extra swap for predictable timeouts.            |
-| `--pids-limit`  | `512` | Bounds .NET test hosts and parallel mutation workers.    |
+| Setting         | Value     | Why                                                   |
+| --------------- | --------- | ----------------------------------------------------- |
+| `--cpus`        | `N`       | Matches the Stryker worker count.                     |
+| `--memory`      | `${N}g`   | Keeps both language runtimes plus test hosts bounded. |
+| `--memory-swap` | `${N}g`   | Disables extra swap for predictable timeouts.         |
+| `--pids-limit`  | `N * 128` | Bounds .NET test hosts and parallel mutation workers. |
 
-Change the caps and both Stryker concurrency values together when retuning; a
-cap below the configured concurrency slows the audit without improving
-stability, and a cap above it leaves the extra headroom unused. The wrapper
-fails when the image is missing (printing the build command) or when the named
-container is already running; a stale stopped container with the same name is
-removed before starting. `MUTATION_IMAGE` and `MUTATION_CONTAINER` override the
-image tag and container name.
+The same setting is forwarded into the container and reaches both runners:
+`run.sh` passes `--concurrency N` to each Stryker.NET target, and
+`stryker-js.config.mjs` reads `MUTATION_CONCURRENCY` for StrykerJS. Unset or
+empty uses the portable default `4`; an invalid value fails before the audit
+starts. Set it per machine or per invocation, for example
+`MUTATION_CONCURRENCY=16 tools/mutation/run-container.sh`. A cap below the
+configured concurrency slows the audit without improving stability, and a cap
+above it leaves headroom unused. The wrapper fails when the image is missing
+(printing the build command) or when the named container is already running; a
+stale stopped container with the same name is removed before starting.
+`MUTATION_IMAGE` and `MUTATION_CONTAINER` override the image tag and container
+name.
 
 The image combines Node 26 and the .NET SDK in one container: the Node binary
 and npm are copied from `node:26-bookworm-slim` into the .NET SDK 10.0 image,
@@ -112,8 +117,9 @@ projects with no VSTest packages.
 
 - `project` is the project under test; only its `**/*.cs` files are mutated.
 - `thresholds.break` is `0`, so a low score is a report, never a failing build.
-- `concurrency` is capped at 4 in every configuration to match the container
-  caps and stay safe on WSL and small runners.
+- `MUTATION_CONCURRENCY` overrides the portable default `4` for both Stryker.NET
+  and StrykerJS; the JSON configs keep `concurrency: 4` as the direct-run
+  fallback, and `run.sh` passes the resolved value explicitly.
 - Keep one config per production project; a new `src/*` project adds a config,
   a target in `scripts/lib/mutation.mts` and a row above.
 

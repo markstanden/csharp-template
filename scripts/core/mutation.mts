@@ -1,4 +1,5 @@
 import type { CommandRunner } from "./command.mts";
+import { parseMutationConcurrency } from "./mutation-concurrency.mts";
 
 /** One production project's audit-only Stryker.NET target. */
 export interface MutationTarget {
@@ -47,6 +48,13 @@ export function runMutationCli(
         );
         return 0;
     }
+    const concurrency = parseMutationConcurrency(
+        environment.env.MUTATION_CONCURRENCY,
+    );
+    if (concurrency.kind === "error") {
+        environment.stderr.write(`${concurrency.message}\n`);
+        return 2;
+    }
     environment.stdout.write("Restoring local .NET tools...\n");
     const restore = environment.runner("dotnet", ["tool", "restore"], {
         cwd: environment.root,
@@ -72,6 +80,8 @@ export function runMutationCli(
                 target.configPath,
                 "--output",
                 target.outputDir,
+                "--concurrency",
+                String(concurrency.concurrency),
                 ...args,
             ],
             {

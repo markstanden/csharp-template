@@ -82,6 +82,7 @@
             "scripts/core/mutation.mts",
             "scripts/core/mutation-audit.mts",
             "scripts/core/mutation-commands.mts",
+            "scripts/core/mutation-concurrency.mts",
             "scripts/core/mutation-container.mts",
             "scripts/core/mutation-report.mts",
             "scripts/core/ordering.mts",

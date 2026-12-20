@@ -24,9 +24,11 @@ interface RecordedCall {
 function fakeEnvironment({
     args = [] as readonly string[],
     outcomes = {} as Record<string, Partial<CommandResult>>,
+    concurrency,
 }: {
     args?: readonly string[];
     outcomes?: Record<string, Partial<CommandResult>>;
+    concurrency?: string;
 } = {}): {
     environment: MutationContainerEnvironment;
     calls: RecordedCall[];
@@ -62,6 +64,7 @@ function fakeEnvironment({
             name: DEFAULT_MUTATION_CONTAINER,
             hostTmp: "/var/tmp/mutation-audit",
             auditTmp: MUTATION_AUDIT_TMP,
+            concurrency,
             uid: 1000,
             gid: 1000,
             runner,
@@ -232,6 +235,8 @@ test("runMutationContainerCli_StaleContainer_RemovesItThenStartsDetachedRun", ()
                 "HOME=/tmp",
                 "-e",
                 "TMPDIR=/mutation-tmp",
+                "-e",
+                "MUTATION_CONCURRENCY=4",
                 DEFAULT_MUTATION_IMAGE,
                 "bash",
                 "tools/mutation/run-audit.sh",
@@ -243,6 +248,73 @@ test("runMutationContainerCli_StaleContainer_RemovesItThenStartsDetachedRun", ()
         fake.stdout.join(""),
         "started csharp-template-mutation; follow logs: podman logs -f csharp-template-mutation\n" +
             "stop gracefully: podman stop -t 120 csharp-template-mutation\n",
+    );
+});
+
+test("runMutationContainerCli_ConcurrencySetting_AppliesMatchingCapsAndForwardsSetting", () => {
+    // Arrange
+    const fake = fakeEnvironment({
+        concurrency: "8",
+        outcomes: { "podman container exists": { status: 1 } },
+    });
+
+    // Act
+    const status = runMutationContainerCli(fake.environment);
+
+    // Assert
+    assert.equal(status, 0);
+    const run = fake.calls.find((call) => call.args[0] === "run");
+    assert.ok(run);
+    assert.deepEqual(run.args, [
+        "run",
+        "-d",
+        "--name",
+        DEFAULT_MUTATION_CONTAINER,
+        "--init",
+        "--userns=keep-id",
+        "--user",
+        "1000:1000",
+        "--cpus=8",
+        "--memory=8g",
+        "--memory-swap=8g",
+        "--pids-limit=1024",
+        "-v",
+        "/repo:/work:rw",
+        "-v",
+        "/var/tmp/mutation-audit:/mutation-tmp:rw",
+        "-w",
+        "/work",
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "TMPDIR=/mutation-tmp",
+        "-e",
+        "MUTATION_CONCURRENCY=8",
+        DEFAULT_MUTATION_IMAGE,
+        "bash",
+        "tools/mutation/run-audit.sh",
+    ]);
+});
+
+test("runMutationContainerCli_InvalidConcurrency_ReturnsTwoWithoutRunningPodman", () => {
+    // Arrange
+    const fake = fakeEnvironment({ concurrency: "-1" });
+
+    // Act
+    const status = runMutationContainerCli(fake.environment);
+
+    // Assert
+    assert.deepEqual(
+        {
+            status,
+            calls: fake.calls.length,
+            error: fake.stderr.join(""),
+        },
+        {
+            status: 2,
+            calls: 0,
+            error: "MUTATION_CONCURRENCY must be a positive integer; got: -1\n",
+        },
     );
 });
 

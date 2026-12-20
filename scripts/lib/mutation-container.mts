@@ -36,6 +36,7 @@ function run(metaUrl: string): number {
         name: env.MUTATION_CONTAINER ?? DEFAULT_MUTATION_CONTAINER,
         hostTmp,
         auditTmp: MUTATION_AUDIT_TMP,
+        concurrency: env.MUTATION_CONCURRENCY,
         uid: currentUserId(),
         gid: currentGroupId(),
         runner: createCommandRunner(),

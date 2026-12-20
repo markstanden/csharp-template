@@ -15,18 +15,13 @@ public interface IGreetingSink
 /// <summary>
 /// Formats greeting messages with a fixed prefix.
 /// </summary>
-public sealed class Greeter
+/// <remarks>
+/// Creates a greeter whose messages start with <paramref name="prefix"/>.
+/// </remarks>
+/// <param name="prefix">The text placed before the comma; defaults to "Hello".</param>
+public sealed class Greeter(string prefix = "Hello")
 {
-    private readonly string _prefix;
-
-    /// <summary>
-    /// Creates a greeter whose messages start with <paramref name="prefix"/>.
-    /// </summary>
-    /// <param name="prefix">The text placed before the comma; defaults to "Hello".</param>
-    public Greeter(string prefix = "Hello")
-    {
-        _prefix = prefix;
-    }
+    private readonly string _prefix = prefix;
 
     /// <summary>
     /// Formats a greeting for a non-whitespace name.

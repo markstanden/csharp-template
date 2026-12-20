@@ -23,7 +23,7 @@ public sealed class TextWriterGreetingSinkPropertyTests
     public void Write_ForAnyMessage_WritesMessageFollowedByNewLine(string message)
     {
         // Act
-        var written = IsWrittenAsLine(
+        bool written = IsWrittenAsLine(
             (writer, text) => new TextWriterGreetingSink(writer).Write(text),
             message);
 
@@ -86,7 +86,7 @@ public sealed class TextWriterGreetingSinkPropertyTests
     public void Write_WhenTheImplementationIsMutated_IsFalsified(MutationCase mutation)
     {
         // Act
-        var verdict = mutation.Judge();
+        bool verdict = mutation.Judge();
 
         // Assert
         verdict.ShouldBe(mutation.Expected, mutation.Because);
@@ -121,10 +121,10 @@ public static class MessageArbitraries
     /// </summary>
     public static Arbitrary<string> AnyMessage()
     {
-        var character = Gen.Elements(MessageCharacters.ToCharArray());
-        var message = from length in Gen.Choose(0, 16)
-                      from characters in Gen.ArrayOf(character, length)
-                      select new string(characters);
+        Gen<char> character = Gen.Elements(MessageCharacters.ToCharArray());
+        Gen<string> message = from length in Gen.Choose(0, 16)
+                              from characters in Gen.ArrayOf(character, length)
+                              select new string(characters);
         return Arb.From(message, ShrinkMessage);
     }
 

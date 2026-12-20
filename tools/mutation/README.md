@@ -196,7 +196,9 @@ and the private mutation package); `.defined.json` declares both so the gate's
   when comparing two baselines; Stryker counts timeouts as killed, so compare
   strict kills and dry-run net time as well as the headline percentage.
 - `/var/tmp/mutation-audit` is mounted because `/tmp` can be a small tmpfs;
-  the wrapper creates the host directory before starting the container.
+  both the wrapper and `run-audit.sh` create the host directory.
+- Error counts include only `RuntimeError` and `CompileError`; `Ignored`
+  mutants are not errors.
 - A `podman stop -t 120` gives Stryker time to flush reports and incremental
   state; removing a running container can leave `.mutation-testing/` partial.
 

@@ -246,6 +246,33 @@ test("renderMutationBaseline_OnlyIgnoredMutants_OmitsOptionalScriptNotes", () =>
     assert.doesNotMatch(markdown, /\*\*Not covering:\*\*/u);
 });
 
+test("renderMutationBaseline_IgnoredAndRuntimeErrors_CountsOnlyErrorStatuses", () => {
+    // Arrange
+    const reports: MutationBaselineReports = {
+        core: report({}),
+        adapters: report({}),
+        scripts: report({
+            "scripts/core/a.mts": {
+                mutants: [
+                    mutant("Killed", 1),
+                    mutant("Ignored", 2),
+                    mutant("RuntimeError", 3),
+                    mutant("CompileError", 4),
+                ],
+            },
+        }),
+    };
+
+    // Act
+    const markdown = renderMutationBaseline(reports);
+
+    // Assert
+    assert.equal(
+        markdown.split("\n").find((line) => line.startsWith("- **Result:**")),
+        "- **Result:** 1 killed, 0 survived, 0 timeout, 0 no coverage, 2 runtime errors.",
+    );
+});
+
 test("parseDryRunNetMs_AnsiLog_ReadsNetMilliseconds", () => {
     // Arrange
     const log =

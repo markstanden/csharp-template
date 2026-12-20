@@ -220,6 +220,46 @@ test("runSummary_NoRunLog_OmitsDryRunNetTime", () => {
     );
 });
 
+test("runSummary_NoRunLogArgument_OmitsDryRunNetTime", () => {
+    // Arrange
+    const { io, logs } = reportHarness({
+        argv: ["report.json", "lcov.info", "summary"],
+    });
+
+    // Act
+    const status = runSummary(io);
+
+    // Assert
+    assert.equal(status, 0);
+    assert.equal(
+        logs.some((line) => line.startsWith("dryRunNetMs=")),
+        false,
+    );
+});
+
+test("runBaseline_NoRunLogArgument_OmitsDryRunNetTime", () => {
+    // Arrange
+    const { io, writes } = reportHarness({
+        argv: [
+            "core.json",
+            "adapters.json",
+            "report.json",
+            "lcov.info",
+            "BASELINE.md",
+        ],
+    });
+
+    // Act
+    const status = runBaseline(io);
+
+    // Assert
+    assert.equal(status, 0);
+    assert.doesNotMatch(
+        writes.get("BASELINE.md") ?? "",
+        /\*\*Dry-run net:\*\*/u,
+    );
+});
+
 test("runSummary_MissingReportArgument_PrintsUsageAndWritesNothing", () => {
     // Arrange
     const { io, writes, logs } = reportHarness({ argv: [] });

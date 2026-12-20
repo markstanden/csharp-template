@@ -1,20 +1,13 @@
 // Audit-only StrykerJS config for the script tooling (core + adapters).
 // Run from the repository root via the npm scripts in tools/mutation/package.json.
-const rawConcurrency = process.env.MUTATION_CONCURRENCY;
-if (
-    rawConcurrency !== undefined &&
-    rawConcurrency !== "" &&
-    (!/^[1-9]\d*$/u.test(rawConcurrency) ||
-        !Number.isSafeInteger(Number(rawConcurrency)))
-) {
-    throw new Error(
-        `MUTATION_CONCURRENCY must be a positive integer; got: ${rawConcurrency}`,
-    );
+import { parseMutationConcurrency } from "../../scripts/core/mutation-concurrency.mts";
+
+const parsedConcurrency = parseMutationConcurrency(
+    process.env.MUTATION_CONCURRENCY,
+);
+if (parsedConcurrency.kind === "error") {
+    throw new Error(parsedConcurrency.message);
 }
-const concurrency =
-    rawConcurrency === undefined || rawConcurrency === ""
-        ? 4
-        : Number(rawConcurrency);
 
 export default {
     testRunner: "tap",
@@ -31,7 +24,7 @@ export default {
     ],
     coverageAnalysis: "perTest",
     reporters: ["json", "clear-text"],
-    concurrency,
+    concurrency: parsedConcurrency.concurrency,
     timeoutMS: 10000,
     timeoutFactor: 0.1,
     dryRunTimeoutMinutes: 10,

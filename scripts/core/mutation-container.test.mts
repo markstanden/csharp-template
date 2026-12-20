@@ -84,6 +84,7 @@ test("mutationContainerUsage_NoArguments_PrintsContainerCommands", () => {
     assert.match(usage, /--foreground, -f/u);
     assert.match(usage, /--force/u);
     assert.match(usage, /--help, -h/u);
+    assert.match(usage, /MUTATION_CONCURRENCY/u);
 });
 
 test("runMutationContainerCli_Help_PrintsUsageWithoutRunningPodman", () => {

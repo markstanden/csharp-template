@@ -9,3 +9,6 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get install -y --no-install-recommends git procps \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /work
+RUN chown app:app /work
+ENV HOME=/tmp
+USER app

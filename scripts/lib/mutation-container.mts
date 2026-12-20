@@ -22,11 +22,19 @@ import {
 
 function run(metaUrl: string): number {
     const env = processEnvironment();
+    const hostTmp = env.MUTATION_AUDIT_HOST_TMP;
+    if (hostTmp === undefined) {
+        writeStderr(
+            "MUTATION_AUDIT_HOST_TMP is required; run through tools/mutation/run-container.sh\n",
+        );
+        return 1;
+    }
     return runMutationContainerCli({
         root: repoRootFromModule(metaUrl),
         args: entryArgs(),
         image: env.MUTATION_IMAGE ?? DEFAULT_MUTATION_IMAGE,
         name: env.MUTATION_CONTAINER ?? DEFAULT_MUTATION_CONTAINER,
+        hostTmp,
         auditTmp: MUTATION_AUDIT_TMP,
         uid: currentUserId(),
         gid: currentGroupId(),

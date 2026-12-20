@@ -23,9 +23,9 @@ podman stop -t 120 csharp-template-mutation
 
 The wrapper defaults to detached podman mode so an interactive client restart
 cannot cancel a long audit. It mounts the host checkout at `/work` and host
-`/var/tmp/mutation-audit` as `TMPDIR`, runs with `HOME=/tmp`, `--init`,
-`--userns=keep-id`, the invoking uid/gid, and caps matching the config
-concurrency of 4:
+`/var/tmp/mutation-audit` at the dedicated container path `/mutation-tmp` used
+as `TMPDIR`, runs with `HOME=/tmp`, `--init`, `--userns=keep-id`, the invoking
+uid/gid, and caps matching the config concurrency of 4:
 
 | Setting         | Value | Why                                                      |
 | --------------- | ----- | -------------------------------------------------------- |
@@ -44,7 +44,8 @@ image tag and container name.
 
 The image combines Node 26 and the .NET SDK in one container: the Node binary
 and npm are copied from `node:26-bookworm-slim` into the .NET SDK 10.0 image,
-then `git` and `procps` are installed. The built image prints:
+then `git` and `procps` are installed. The image defaults to the non-root `app`
+user (the wrapper overrides with the invoking uid/gid) and prints:
 
 ```text
 node --version   v26.15.1
@@ -196,8 +197,10 @@ and the private mutation package); `.defined.json` declares both so the gate's
 - Keep `timeoutMS`, `timeoutFactor`, test selection and the lcov input stable
   when comparing two baselines; Stryker counts timeouts as killed, so compare
   strict kills and dry-run net time as well as the headline percentage.
-- `/var/tmp/mutation-audit` is mounted because `/tmp` can be a small tmpfs;
-  both the wrapper and `run-audit.sh` create the host directory.
+- `/var/tmp/mutation-audit` is mounted at the dedicated `/mutation-tmp` path
+  because `/tmp` can be a small tmpfs and the container temp path should not
+  live in a public temp namespace; the wrapper creates the host directory and
+  `run-audit.sh` creates `TMPDIR`.
 - Error counts include only `RuntimeError` and `CompileError`; `Ignored`
   mutants are not errors.
 - A `podman stop -t 120` gives Stryker time to flush reports and incremental

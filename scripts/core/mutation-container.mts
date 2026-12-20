@@ -4,8 +4,8 @@ import type { CommandRunner } from "./command.mts";
 export const DEFAULT_MUTATION_IMAGE = "csharp-template-mutation:local";
 /** Default podman container name for the mutation audit. */
 export const DEFAULT_MUTATION_CONTAINER = "csharp-template-mutation";
-/** Host and container path used for the disk-backed mutation temp directory. */
-export const MUTATION_AUDIT_TMP = "/var/tmp/mutation-audit";
+/** Host and container directory names for the disk-backed mutation temp directory. */
+export const MUTATION_AUDIT_TMP = "/mutation-tmp";
 
 /** Parsed run-container.sh arguments. */
 export type MutationContainerCommand =
@@ -27,7 +27,9 @@ export interface MutationContainerEnvironment {
     image: string;
     /** Container name to create. */
     name: string;
-    /** Host temp path mounted and used as TMPDIR. */
+    /** Host temp directory mounted into the container. */
+    hostTmp: string;
+    /** Container temp directory used as TMPDIR. */
     auditTmp: string;
     /** Invoking user id mapped into the container. */
     uid: number;
@@ -97,7 +99,8 @@ export function parseMutationContainerArgs(
  * @param input.repoRoot The host repository root mounted at /work.
  * @param input.uid The invoking user id mapped into the container.
  * @param input.gid The invoking group id mapped into the container.
- * @param input.auditTmp The host temp path mounted and used as TMPDIR.
+ * @param input.hostTmp The host temp directory mounted into the container.
+ * @param input.auditTmp The container temp path used as TMPDIR.
  * @param input.foreground Whether to run attached and remove on exit.
  * @param input.force Whether to forward --force to StrykerJS.
  * @returns The podman arguments, starting with `run`.
@@ -108,6 +111,7 @@ export function mutationContainerRunArgs(input: {
     readonly repoRoot: string;
     readonly uid: number;
     readonly gid: number;
+    readonly hostTmp: string;
     readonly auditTmp: string;
     readonly foreground: boolean;
     readonly force: boolean;
@@ -132,7 +136,7 @@ export function mutationContainerRunArgs(input: {
         "-v",
         `${input.repoRoot}:/work:rw`,
         "-v",
-        `${input.auditTmp}:${input.auditTmp}:rw`,
+        `${input.hostTmp}:${input.auditTmp}:rw`,
         "-w",
         "/work",
         "-e",
@@ -225,13 +229,14 @@ export function runMutationContainerCli(
         return containerStatus;
     }
 
-    environment.mkdir(environment.auditTmp);
+    environment.mkdir(environment.hostTmp);
     const podmanArgs = mutationContainerRunArgs({
         image: environment.image,
         name: environment.name,
         repoRoot: environment.root,
         uid: environment.uid,
         gid: environment.gid,
+        hostTmp: environment.hostTmp,
         auditTmp: environment.auditTmp,
         foreground: command.foreground,
         force: command.force,

@@ -39,6 +39,44 @@ public sealed record GreetingOptions
     /// The suffix placed after the name.
     /// </summary>
     public string Suffix { get; init; } = "!";
+
+    /// <summary>
+    /// Combines two option sets by joining their prefixes.
+    /// </summary>
+    /// <remarks>
+    /// A single-line operator is expression-bodied (IDE0024); <see cref="Add"/>
+    /// is the named alternative CA2225 requires, and the record's generated
+    /// equality members satisfy S4050.
+    /// </remarks>
+    /// <param name="left">The left options.</param>
+    /// <param name="right">The right options.</param>
+    /// <returns>Options with the combined prefix and the right suffix.</returns>
+    public static GreetingOptions operator +(
+        GreetingOptions left,
+        GreetingOptions right) =>
+        Add(left, right);
+
+    /// <summary>
+    /// Combines two option sets without operator syntax.
+    /// </summary>
+    /// <param name="left">The left options.</param>
+    /// <param name="right">The right options.</param>
+    /// <returns>Options with the combined prefix and the right suffix.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="left"/> or <paramref name="right"/> is null.
+    /// </exception>
+    public static GreetingOptions Add(
+        GreetingOptions left,
+        GreetingOptions right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        return new()
+        {
+            Prefix = $"{left.Prefix} {right.Prefix}",
+            Suffix = right.Suffix,
+        };
+    }
 }
 
 /// <summary>
@@ -409,7 +447,7 @@ public sealed class GreeterStyleExamples : IGreetingFormatter
     /// <param name="name">The name to decorate.</param>
     /// <returns>The decorated name.</returns>
     public static string DecorateName(string name) =>
-        InvokeGreeting(() => $"{name}!")!;
+        InvokeGreeting(() => $"{name}!");
 
     /// <summary>
     /// Builds a greeting inside a local function.
@@ -427,39 +465,6 @@ public sealed class GreeterStyleExamples : IGreetingFormatter
         }
 
         return build();
-    }
-
-    /// <summary>
-    /// Combines two example greeters.
-    /// </summary>
-    /// <remarks>
-    /// A single-line operator is expression-bodied (IDE0024); <see cref="Add"/>
-    /// is the named alternative CA2225 requires.
-    /// </remarks>
-    /// <param name="left">The left example.</param>
-    /// <param name="right">The right example.</param>
-    /// <returns>An example whose prefix combines both prefixes.</returns>
-    public static GreeterStyleExamples operator +(
-        GreeterStyleExamples left,
-        GreeterStyleExamples right) =>
-        Add(left, right);
-
-    /// <summary>
-    /// Combines two example greeters without operator syntax.
-    /// </summary>
-    /// <param name="left">The left example.</param>
-    /// <param name="right">The right example.</param>
-    /// <returns>An example whose prefix combines both prefixes.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// Thrown when <paramref name="left"/> or <paramref name="right"/> is null.
-    /// </exception>
-    public static GreeterStyleExamples Add(
-        GreeterStyleExamples left,
-        GreeterStyleExamples right)
-    {
-        ArgumentNullException.ThrowIfNull(left);
-        ArgumentNullException.ThrowIfNull(right);
-        return new GreeterStyleExamples($"{left.Prefix} {right.Prefix}");
     }
 
     /// <summary>

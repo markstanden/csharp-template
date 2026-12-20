@@ -402,17 +402,18 @@ public sealed class GreeterStyleExamplesTests
     }
 
     [Fact]
-    public void OperatorAddition_TwoExamples_CombinesPrefixes()
+    public void OperatorAddition_TwoOptions_CombinesPrefixes()
     {
         // Arrange
-        GreeterStyleExamples left = new(prefix: "Hi");
-        GreeterStyleExamples right = new(prefix: "Hello");
+        GreetingOptions left = new() { Prefix = "Hi" };
+        GreetingOptions right = new() { Prefix = "Hello", Suffix = "." };
 
         // Act
-        string prefix = (left + right).Prefix;
+        GreetingOptions combined = left + right;
 
         // Assert
-        prefix.ShouldBe("Hi Hello");
+        combined.ShouldBe(
+            new GreetingOptions { Prefix = "Hi Hello", Suffix = "." });
     }
 
     [Fact]

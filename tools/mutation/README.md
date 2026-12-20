@@ -4,9 +4,87 @@ Audit-only mutation testing for the C# projects (Stryker.NET) and the `.mts`
 script tooling (StrykerJS). It is not part of the `defined` gate: run it on
 demand to find covered-but-unasserted logic.
 
-## .NET audit (Stryker.NET)
+## Full audit
 
-## Run
+The full audit refreshes script coverage, runs both Stryker.NET targets, runs
+StrykerJS with its output teed to `.mutation-testing/run.log`, then regenerates
+the summary and committed baseline.
+
+### Container run
+
+```bash
+podman build -t csharp-template-mutation:local tools/mutation
+tools/mutation/run-container.sh              # detached, survives client restarts
+tools/mutation/run-container.sh --force      # ignore Stryker incremental state
+tools/mutation/run-container.sh --foreground # attached; removes container on exit
+podman logs -f csharp-template-mutation
+podman stop -t 120 csharp-template-mutation
+```
+
+The wrapper defaults to detached podman mode so an interactive client restart
+cannot cancel a long audit. It mounts the host checkout at `/work` and host
+`/var/tmp/mutation-audit` at the dedicated container path `/mutation-tmp` used
+as `TMPDIR`, runs with `HOME=/tmp`, `--init`, `--userns=keep-id`, the invoking
+uid/gid, and caps matching the config concurrency of 4:
+
+| Setting         | Value | Why                                                      |
+| --------------- | ----- | -------------------------------------------------------- |
+| `--cpus`        | `4`   | Matches `concurrency: 4` in both Stryker configurations. |
+| `--memory`      | `4g`  | Keeps both language runtimes plus test hosts bounded.    |
+| `--memory-swap` | `4g`  | Disables extra swap for predictable timeouts.            |
+| `--pids-limit`  | `512` | Bounds .NET test hosts and parallel mutation workers.    |
+
+Change the caps and both Stryker concurrency values together when retuning; a
+cap below the configured concurrency slows the audit without improving
+stability, and a cap above it leaves the extra headroom unused. The wrapper
+fails when the image is missing (printing the build command) or when the named
+container is already running; a stale stopped container with the same name is
+removed before starting. `MUTATION_IMAGE` and `MUTATION_CONTAINER` override the
+image tag and container name.
+
+The image combines Node 26 and the .NET SDK in one container: the Node binary
+and npm are copied from `node:26-bookworm-slim` into the .NET SDK 10.0 image,
+then `git` and `procps` are installed. The image defaults to the non-root `app`
+user (the wrapper overrides with the invoking uid/gid) and prints:
+
+```text
+node --version   v26.15.1
+dotnet --version 10.0.405
+git --version    git version 2.43.0
+ps --version     ps from procps-ng 4.0.4
+```
+
+Host prerequisites: run `npm ci`, `npm ci --prefix tools/mutation`, and
+`dotnet tool restore` before mounting the checkout; the image supplies the
+runtimes and tools, while dependencies come from the mounted checkout. The
+container restores local .NET tools into `/tmp` for each audit run.
+
+### Host audit
+
+```bash
+./tools/mutation/run-audit.sh
+./tools/mutation/run-audit.sh --force
+```
+
+The audit entry point runs the steps in order and exits non-zero when any step
+fails:
+
+1. `npm --prefix tools/mutation run mutation:coverage` — runs the coverage
+   command declared in `.defined.json` (`coverage.node.command`) and copies
+   `coverage/lcov.info` to `.mutation-testing/lcov.info`.
+2. `./tools/mutation/run.sh` — Stryker.NET for the Core and Adapters targets.
+3. `npm --prefix tools/mutation run mutation:scripts` — StrykerJS, with stdout
+   and stderr teed to `.mutation-testing/run.log` under `bash -o pipefail`.
+4. `npm --prefix tools/mutation run mutation:summary` — writes
+   `.mutation-testing/summary/module-summary.md` and `survivors.csv`.
+5. `npm --prefix tools/mutation run mutation:baseline` — regenerates
+   `tools/mutation/BASELINE.md`.
+
+`.mutation-testing/` is gitignored; only `tools/mutation/BASELINE.md` is
+published. Keep `.mutation-testing/` host-writable when running in the
+container.
+
+## .NET audit (Stryker.NET)
 
 ```bash
 ./tools/mutation/run.sh
@@ -23,18 +101,19 @@ The runner restores the pinned `dotnet-stryker` tool from
 
 Reports are gitignored under `.mutation-testing/`.
 
-## Why the MTP runner
+### Why the MTP runner
 
 `xunit.v3` 4.x runs under Microsoft.Testing.Platform (selected by `global.json`),
 and Stryker.NET needs the matching test runner (`"test-runner": "mtp"`). There is no
 conditional MSBuild switch: the test projects are already executable MTP test
 projects with no VSTest packages.
 
-## Scope and thresholds
+### Scope and thresholds
 
 - `project` is the project under test; only its `**/*.cs` files are mutated.
 - `thresholds.break` is `0`, so a low score is a report, never a failing build.
-- `concurrency` is capped at 4 to stay safe on WSL and small runners.
+- `concurrency` is capped at 4 in every configuration to match the container
+  caps and stay safe on WSL and small runners.
 - Keep one config per production project; a new `src/*` project adds a config,
   a target in `scripts/lib/mutation.mts` and a row above.
 
@@ -52,6 +131,8 @@ exact pins (`@stryker-mutator/core`, `@stryker-mutator/tap-runner` and a local
 ```bash
 npm --prefix tools/mutation run mutation:scripts:dry   # prove sandbox and test set
 npm --prefix tools/mutation run mutation:scripts       # full audit (audit-only)
+npm --prefix tools/mutation run mutation:coverage      # refresh lcov for the summary
+npm --prefix tools/mutation run mutation:summary       # write summary markdown + ledger
 npm --prefix tools/mutation run mutation:baseline      # regenerate BASELINE.md
 ```
 
@@ -61,14 +142,83 @@ channel composition. Reports land under the gitignored
 `.mutation-testing/scripts-report.json`; the sandbox is
 `.mutation-testing/scripts-sandbox/`.
 
-On WSL or a constrained host, run the audit with disk-backed temp storage
-(`TMPDIR=/var/tmp/mutation-audit`) and keep the concurrency cap at 4. The work
-machine controlled OOM and drive-space pressure by running the TypeScript audit
-inside Docker with memory and CPU limits (for example `--memory=2g --cpus=2`):
-the project mounts read-write, the audit stays isolated from the host's temp
-quota and process count, and the same lockfile runs unchanged.
+### Repo-specific exclusions
 
-The current audit baseline is recorded in [`BASELINE.md`](BASELINE.md).
+The script audit excludes tests and `scripts/adapters/property-seed.mts` (the
+seed-channel composition helper; its effectful channel setup is covered by the
+normal suite). No container-specific exclusions are added: the script suite is
+in-process, with adapter process/temp tests running safely inside the audit
+container. Add a template-specific exclusion only with a measured reason and
+record the cost beside it. The .NET configs mutate every `**/*.cs` in their
+production project; no source files are excluded.
+
+## Baseline and summary
+
+The richer committed baseline (`tools/mutation/BASELINE.md`) keeps the .NET
+Core/Adapters status table and adds the script audit fields:
+
+- source-file and test-file scope/counts;
+- killed, survived, timeout, no-coverage and error counts (`RuntimeError` and
+  `CompileError`; `Ignored` is not an error);
+- total, covered and strict-kill scores (timeouts excluded from strict);
+- dry-run net time parsed from `.mutation-testing/run.log`;
+- timeout-mutant `coveredBy` median/p90/max fan-out;
+- `NotCovering` test files;
+- a grouped per-module table with survivor lines and covered-survivor lines.
+
+Covered-survivor columns require a fresh lcov copy: `mutation:coverage` runs the
+declared `coverage.node.command` and copies `coverage/lcov.info` to
+`.mutation-testing/lcov.info`. `mutation:summary` writes the same per-file
+table to `.mutation-testing/summary/module-summary.md` and the survivor ledger
+to `survivors.csv`. `mutation:baseline` reads the Core, Adapters and script
+reports plus lcov and the optional run log.
+
+The command wiring and rendering are pure in `scripts/core/mutation-report.mts`
+and `scripts/core/mutation-commands.mts`; the thin bindings are
+`scripts/lib/mutation-report.mts`, `scripts/lib/mutation-summary.mts` and
+`scripts/lib/mutation-coverage.mts`. Container and audit orchestration follow
+the same split through `scripts/core/mutation-container.mts`,
+`scripts/core/mutation-audit.mts` and their `scripts/lib/` bindings.
+
+There are two `package.json` files in the repository (the root tooling package
+and the private mutation package); `.defined.json` declares both so the gate's
+`node` step knows which package each target belongs to.
+
+## Gotchas
+
+- Run the npm scripts from the repository root; the scripts `cd ../..` because
+  Stryker resolves relative globs from the process working directory.
+- The .NET tool manifest lives in `.config/dotnet-tools.json`; the audit
+  restores it before each Stryker.NET run. In the container `HOME=/tmp`, so the
+  restore and NuGet cache are inside the container's mounted temp space.
+- `--force` is forwarded to StrykerJS (the .NET runner has no incremental
+  cache and does not accept the flag); the configs already disable incremental
+  state, so it remains available for ad-hoc runs.
+- Keep `timeoutMS`, `timeoutFactor`, test selection and the lcov input stable
+  when comparing two baselines; Stryker counts timeouts as killed, so compare
+  strict kills and dry-run net time as well as the headline percentage.
+- `/var/tmp/mutation-audit` is mounted at the dedicated `/mutation-tmp` path
+  because `/tmp` can be a small tmpfs and the container temp path should not
+  live in a public temp namespace; the wrapper creates the host directory and
+  `run-audit.sh` creates `TMPDIR`.
+- Error counts include only `RuntimeError` and `CompileError`; `Ignored`
+  mutants are not errors.
+- A `podman stop -t 120` gives Stryker time to flush reports and incremental
+  state; removing a running container can leave `.mutation-testing/` partial.
+
+## Capacity
+
+Check inodes, not just space, before a long run:
+
+```bash
+df -h . && df -i .
+```
+
+Point `TMPDIR` at a disk-backed path when `/tmp` is a small tmpfs:
+
+```bash
+TMPDIR=/var/tmp/mutation-audit npm --prefix tools/mutation run mutation:scripts
+```
 
 ## Survivor triage
 
@@ -78,7 +228,9 @@ The 2026-12-19 triage closed every assertion and boundary gap with tests in
 the direct adapter test kills it before downstream property tests fail at module
 load.
 
-The 20 remaining survivors are equivalent mutants; each carries an argument:
+The 2026-12-19 triage left 20 equivalent-mutant survivors in the then-covered
+modules; each carries an argument. Later audits cover new modules and report
+additional survivors as audit follow-up rather than equivalent mutants:
 
 | Module / survivor                                                         | Why it is equivalent                                                                                                                                              |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

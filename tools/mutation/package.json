@@ -5,7 +5,9 @@
     "scripts": {
         "mutation:scripts:dry": "cd ../.. && tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs --dryRunOnly",
         "mutation:scripts": "cd ../.. && tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs",
-        "mutation:baseline": "cd ../.. && node scripts/lib/mutation-report.mts"
+        "mutation:coverage": "cd ../.. && node scripts/lib/mutation-coverage.mts",
+        "mutation:summary": "cd ../.. && node scripts/lib/mutation-summary.mts .mutation-testing/scripts-report.json .mutation-testing/lcov.info .mutation-testing/summary .mutation-testing/run.log",
+        "mutation:baseline": "cd ../.. && node scripts/lib/mutation-report.mts .mutation-testing/core/reports/mutation-report.json .mutation-testing/adapters/reports/mutation-report.json .mutation-testing/scripts-report.json .mutation-testing/lcov.info tools/mutation/BASELINE.md .mutation-testing/run.log"
     },
     "devDependencies": {
         "@stryker-mutator/core": "10.1.1",

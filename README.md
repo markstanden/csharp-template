@@ -58,13 +58,10 @@ Property tests use FsCheck in the .NET test projects and fast-check in the
 `*.property.test.mts` script files, with the package seed channel. Mutation is an
 audit, not a gate check: Stryker.NET via `.config/dotnet-tools.json` and
 `tools/mutation/run.sh` (one config per `src` project); StrykerJS via the private
-`tools/mutation/package.json` (`mutation:scripts:dry`, `mutation:scripts`). See
-`tools/mutation/README.md`.
-
-On WSL or a memory-constrained host, run mutation audits with
-`TMPDIR=/var/tmp/mutation-audit`; for the script audit, a Docker container with
-memory and CPU limits (for example `--memory=2g --cpus=2`) controls the
-environment when OOM or drive-space pressure bites.
+`tools/mutation/package.json` (`mutation:scripts:dry`, `mutation:scripts`). The
+full audit runs both stacks plus coverage, summary and baseline regeneration via
+`./tools/mutation/run-audit.sh` or the detached, resource-capped podman wrapper
+`./tools/mutation/run-container.sh`; see `tools/mutation/README.md`.
 
 The pre-commit hook verifies formatting on every commit. CI runs the managed
 `defined--verify.yml` gate and `dotnet--verify.yml` (`npm ci` + `verify.sh`) on

@@ -24,6 +24,11 @@ the process; those effects live in `../adapters/`.
 
 - `clean.mts`, `verify.mts`, `dotnet-format.mts`, `mutation.mts` — script
   decisions and CLI orchestrators over injected effects.
+- `mutation-report.mts` — Stryker report parsing, rich script baseline/summary
+  rendering and lcov/dry-run inputs.
+- `mutation-commands.mts` — coverage, summary and baseline command wiring.
+- `mutation-container.mts`, `mutation-audit.mts` — podman container wrapper and
+  full-audit orchestration decisions.
 - `dev-setup.mts` — template rename/bootstrap logic and pure helpers.
 - `env-file.mts`, `ordering.mts`, `paths.mts`, `tool-bin.mts`, `tree.mts` — shared pure helpers.
 - `command.mts` — command runner port types and exit-status normalisation.

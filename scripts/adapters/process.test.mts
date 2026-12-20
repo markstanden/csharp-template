@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+    currentGroupId,
+    currentUserId,
     entryArgs,
     entryPath,
     isRootUser,
@@ -130,4 +132,66 @@ test("isRootUser_MissingGetuid_ReturnsFalse", () => {
 
     // Assert
     assert.equal(root, false);
+});
+
+function withStubbedId<T>(
+    name: "getuid" | "getgid",
+    stub: (() => number) | undefined,
+    action: () => T,
+): T {
+    const runtimeProcess = process as unknown as {
+        getuid?: () => number;
+        getgid?: () => number;
+    };
+    const original = runtimeProcess[name];
+    if (stub === undefined) {
+        delete runtimeProcess[name];
+    } else {
+        runtimeProcess[name] = stub;
+    }
+    try {
+        return action();
+    } finally {
+        if (original === undefined) {
+            delete runtimeProcess[name];
+        } else {
+            runtimeProcess[name] = original;
+        }
+    }
+}
+
+// Why use ambient-environment here: the adapter reads process.getuid; the test substitutes an id and restores the host getter.
+test("currentUserId_AvailableGetter_ReturnsUserId", () => {
+    // Act
+    const uid = withStubbedId("getuid", () => 4321, currentUserId);
+
+    // Assert
+    assert.equal(uid, 4321);
+});
+
+// Why use ambient-environment here: the adapter reads process.getuid; the test removes the getter to simulate a platform without it and restores the host value.
+test("currentUserId_MissingGetter_ReturnsMinusOne", () => {
+    // Act
+    const uid = withStubbedId("getuid", undefined, currentUserId);
+
+    // Assert
+    assert.equal(uid, -1);
+});
+
+// Why use ambient-environment here: the adapter reads process.getgid; the test substitutes an id and restores the host getter.
+test("currentGroupId_AvailableGetter_ReturnsGroupId", () => {
+    // Act
+    const gid = withStubbedId("getgid", () => 8765, currentGroupId);
+
+    // Assert
+    assert.equal(gid, 8765);
+});
+
+// Why use ambient-environment here: the adapter reads process.getgid; the test removes the getter to simulate a platform without it and restores the host value.
+test("currentGroupId_MissingGetter_ReturnsMinusOne", () => {
+    // Act
+    const gid = withStubbedId("getgid", undefined, currentGroupId);
+
+    // Assert
+    assert.equal(gid, -1);
 });

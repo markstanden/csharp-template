@@ -99,10 +99,10 @@ fail at module load), and generates each `.NET` config under
 
 ## .NET audit (Stryker.NET)
 
-| Target   | Inline config key                 | Runs from                                  | Reports                               |
-| -------- | --------------------------------- | ------------------------------------------ | ------------------------------------- |
-| Core     | `dotnet[0].strykerConfig`         | `tests/__dotnet_template__.Core.Tests`     | `.mutation-testing/core/reports/`     |
-| Adapters | `dotnet[1].strykerConfig`         | `tests/__dotnet_template__.Adapters.Tests` | `.mutation-testing/adapters/reports/` |
+| Target   | Inline config key         | Runs from                                  | Reports                               |
+| -------- | ------------------------- | ------------------------------------------ | ------------------------------------- |
+| Core     | `dotnet[0].strykerConfig` | `tests/__dotnet_template__.Core.Tests`     | `.mutation-testing/core/reports/`     |
+| Adapters | `dotnet[1].strykerConfig` | `tests/__dotnet_template__.Adapters.Tests` | `.mutation-testing/adapters/reports/` |
 
 Reports are gitignored under `.mutation-testing/`. The engine runs each target
 with `--concurrency N` from `MUTATION_CONCURRENCY`; a config's own
@@ -174,8 +174,6 @@ by the engine's `baseline` step from the same reports, lcov and run log. It
 carries the grouped per-module table, totals, strict/covered scores, dry-run
 net time, timeout fan-out and NotCovering tests; raw reports stay gitignored.
 Never hand-edit it.
-
-
 
 ## Survivor triage
 

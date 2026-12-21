@@ -8,7 +8,7 @@ public sealed class GreeterTests
     [InlineData("Hello")]
     [InlineData("Welcome")]
     [InlineData("Please come in")]
-    public void Greet_WithValidPrefix_ReturnsExpectedPrefixedGreeting(string prefix)
+    public static void Greet_WithValidPrefix_ReturnsExpectedPrefixedGreeting(string prefix)
     {
         // Arrange
         const string name = "World";
@@ -30,7 +30,7 @@ public sealed class GreeterTests
     [InlineData("Mary Jane")]
     [InlineData("\tAda\t")]
     [InlineData("\u00A0Ada\u00A0")]
-    public void Greet_WithValidName_ReturnsExpectedPrefixedGreeting(string name)
+    public static void Greet_WithValidName_ReturnsExpectedPrefixedGreeting(string name)
     {
         // Arrange
         const string prefix = "Hello";
@@ -53,7 +53,7 @@ public sealed class GreeterTests
     [InlineData("\t")]
     [InlineData("\u00A0")]
     [InlineData("\u2003")]
-    public void Greet_WithWhitespaceName_ThrowsArgumentExceptionWithExpectedMessage(string name)
+    public static void Greet_WithWhitespaceName_ThrowsArgumentExceptionWithExpectedMessage(string name)
     {
         // Arrange
         const string parameterName = "name";

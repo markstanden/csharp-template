@@ -18,7 +18,7 @@ public sealed class GreeterPropertyTests
     /// greeting formats the prefix, name and punctuation without changing either.
     /// </summary>
     [Property(Arbitrary = [typeof(GreeterArbitraries)])]
-    public void Greet_ForAnyPrefixAndValidName_ReturnsFormattedGreeting(GreetingCase greeting)
+    public static void Greet_ForAnyPrefixAndValidName_ReturnsFormattedGreeting(GreetingCase greeting)
     {
         // Arrange
         Greeter greeter = new(prefix: greeting.Prefix);

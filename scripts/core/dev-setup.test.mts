@@ -382,12 +382,11 @@ test("runDevSetupCli_Success_ReportsStepsRunsCommandsAndWritesEnv", () => {
 });
 
 // Why use real-filesystem here: executable bits are filesystem metadata; a temporary fixture proves the setup step restores them.
-test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
+test("runDevSetupCli_Run_ChmodsScriptWrappersAndHook", () => {
     // Arrange
     const root = mkdtempSync(join(tmpdir(), "dev-setup-"));
     try {
         mkdirSync(join(root, "scripts", "lib"), { recursive: true });
-        mkdirSync(join(root, "tools", "mutation"), { recursive: true });
         mkdirSync(join(root, ".githooks"), { recursive: true });
         writeFileSync(
             join(root, ".env.example"),
@@ -395,7 +394,6 @@ test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
         );
         const wrappers = [
             join(root, "scripts", "verify.sh"),
-            join(root, "tools", "mutation", "run.sh"),
             join(root, ".githooks", "pre-commit"),
         ];
         for (const wrapper of wrappers) {
@@ -427,7 +425,7 @@ test("runDevSetupCli_Run_ChmodsScriptWrappersAndMutationRunner", () => {
                     (wrapper) => statSync(wrapper).mode & 0o777,
                 ),
             },
-            { code: 0, modes: [0o750, 0o750, 0o750] },
+            { code: 0, modes: [0o750, 0o750] },
         );
     } finally {
         rmSync(root, { recursive: true, force: true });

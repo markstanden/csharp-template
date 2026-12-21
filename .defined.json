@@ -17,7 +17,7 @@
     },
     "coverage": {
         "node": {
-            "command": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'",
+            "command": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts' 'tools/mutation/*.test.mjs'",
             "minimums": {
                 "line": 100,
                 "branch": 100,
@@ -56,7 +56,7 @@
                 "checks": [
                     {
                         "name": "tests",
-                        "command": "node --test 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'"
+                        "command": "node --test 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts' 'tools/mutation/*.test.mjs'"
                     }
                 ]
             },
@@ -79,12 +79,6 @@
             "scripts/core/dev-setup.mts",
             "scripts/core/dotnet-format.mts",
             "scripts/core/env-file.mts",
-            "scripts/core/mutation.mts",
-            "scripts/core/mutation-audit.mts",
-            "scripts/core/mutation-commands.mts",
-            "scripts/core/mutation-concurrency.mts",
-            "scripts/core/mutation-container.mts",
-            "scripts/core/mutation-report.mts",
             "scripts/core/ordering.mts",
             "scripts/core/paths.mts",
             "scripts/core/property-seed.mts",

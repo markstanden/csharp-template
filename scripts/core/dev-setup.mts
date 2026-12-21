@@ -544,10 +544,6 @@ function ensureExecutableBits(environment: DevSetupEnvironment): void {
     if (environment.fs.exists(hook)) {
         environment.fs.chmod(hook, 0o750);
     }
-    const mutationRunner = joinPath(environment.root, "tools/mutation/run.sh");
-    if (environment.fs.exists(mutationRunner)) {
-        environment.fs.chmod(mutationRunner, 0o750);
-    }
 }
 
 function installHooks(environment: DevSetupEnvironment): number {

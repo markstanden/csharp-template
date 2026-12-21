@@ -1,0 +1,9 @@
+{
+    "mutate": [
+        "scripts/core/**/*.mts",
+        "scripts/adapters/**/*.mts",
+        "!**/*.test.mts",
+        "!scripts/adapters/property-seed.mts"
+    ],
+    "excludedTests": {}
+}

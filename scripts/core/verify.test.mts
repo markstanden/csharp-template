@@ -53,11 +53,7 @@ function fakeEnvironment({
             solution: "App.slnx",
             env: {},
             runner,
-            shellFiles: [
-                "scripts/a.sh",
-                ".githooks/pre-commit",
-                "tools/mutation/run.sh",
-            ],
+            shellFiles: ["scripts/a.sh", ".githooks/pre-commit"],
             shellcheck,
             tsc,
             stdout: { write: (chunk) => stdout.push(chunk) },
@@ -86,8 +82,8 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
         {
             code: 0,
             commands: [
-                "/usr/bin/shellcheck scripts/a.sh .githooks/pre-commit tools/mutation/run.sh",
-                "node --test scripts/core/*.test.mts scripts/adapters/*.test.mts",
+                "/usr/bin/shellcheck scripts/a.sh .githooks/pre-commit",
+                "node --test scripts/core/*.test.mts scripts/adapters/*.test.mts tools/mutation/*.test.mjs",
                 "/repo/node_modules/.bin/tsc --noEmit",
                 "/repo/scripts/dotnet-format.sh",
                 "dotnet build App.slnx --verbosity quiet",
@@ -190,28 +186,18 @@ test("runVerifyCli_BuildFailure_StopsBeforeTests", () => {
     assert.deepEqual({ code, calls: fake.calls.length }, { code: 1, calls: 5 });
 });
 
-test("shellFilesFor_ScriptNamesAndRunnerFlag_ReturnsTrackedShellList", () => {
+test("shellFilesFor returns script wrappers and the pre-commit hook", () => {
     // Arrange
     const scriptNames = ["verify.sh", "clean.sh", "clean.mts", "dev-setup.sh"];
 
     // Act
-    const [withRunner, withoutRunner] = [
-        { scriptNames, mutationRunnerExists: true },
-        { scriptNames: [], mutationRunnerExists: false },
-    ].map((options) => shellFilesFor(options));
+    const shellFiles = shellFilesFor({ scriptNames });
 
     // Assert
-    assert.deepEqual(
-        { withRunner, withoutRunner },
-        {
-            withRunner: [
-                "scripts/clean.sh",
-                "scripts/dev-setup.sh",
-                "scripts/verify.sh",
-                ".githooks/pre-commit",
-                "tools/mutation/run.sh",
-            ],
-            withoutRunner: [".githooks/pre-commit"],
-        },
-    );
+    assert.deepEqual(shellFiles, [
+        "scripts/clean.sh",
+        "scripts/dev-setup.sh",
+        "scripts/verify.sh",
+        ".githooks/pre-commit",
+    ]);
 });

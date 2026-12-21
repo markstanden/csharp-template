@@ -1,42 +1,40 @@
-// Audit-only StrykerJS config for the script tooling (core + adapters).
-// Run from the repository root via the npm scripts in tools/mutation/package.json.
-import { parseMutationConcurrency } from "../../scripts/core/mutation-concurrency.mts";
+// tools/mutation/stryker-js.config.mjs — the script audit's Stryker config.
+//
+// Consumer-owned: binds this checkout's scope, test selection, pins and
+// artefact paths for the shared mutation-harness engine. `tools/mutation/` is
+// an isolated tool package: it is not product code, not gate config and not
+// part of any repo package's dependency graph.
+//
+// The audit is on demand and audit-only: `.defined.json` carries no mutation
+// entry, and no score enters the gate. Scope and test exclusions live in
+// `scope.json`; pure values and helpers live in `stryker-config.mjs`.
 
-const parsedConcurrency = parseMutationConcurrency(
-    process.env.MUTATION_CONCURRENCY,
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+
+import {
+    baseConfig,
+    parseConcurrency,
+    scope,
+    selectTestFiles,
+} from "./stryker-config.mjs";
+
+const repoRoot = resolve(import.meta.dirname, "../..");
+const gitFiles = execFileSync(
+    "/usr/bin/git",
+    ["ls-files", "-co", "--exclude-standard", "*.test.mts"],
+    { cwd: repoRoot, encoding: "utf8" },
 );
-if (parsedConcurrency.kind === "error") {
-    throw new Error(parsedConcurrency.message);
-}
+// Codepoint order keeps adapter tests ahead of core tests: an adapter import
+// crash is caught by its direct adapter test before downstream property tests
+// fail at module load.
+const testFiles = selectTestFiles({
+    gitFiles,
+    excludedTests: new Set(Object.keys(scope.excludedTests)),
+});
 
 export default {
-    testRunner: "tap",
-    tap: {
-        // Adapter tests first: an adapter import crash is caught by its direct
-        // adapter test before downstream property tests fail at module load.
-        testFiles: ["scripts/adapters/*.test.mts", "scripts/core/*.test.mts"],
-    },
-    mutate: [
-        "scripts/core/**/*.mts",
-        "scripts/adapters/**/*.mts",
-        "!**/*.test.mts",
-        "!scripts/adapters/property-seed.mts",
-    ],
-    coverageAnalysis: "perTest",
-    reporters: ["json", "clear-text"],
-    concurrency: parsedConcurrency.concurrency,
-    timeoutMS: 10000,
-    timeoutFactor: 0.1,
-    dryRunTimeoutMinutes: 10,
-    thresholds: { high: 100, low: 0, break: 0 },
-    incremental: false,
-    incrementalFile: ".mutation-testing/scripts-incremental.json",
-    jsonReporter: { fileName: ".mutation-testing/scripts-report.json" },
-    tempDirName: ".mutation-testing/scripts-sandbox",
-    ignorePatterns: [
-        ".mutation-testing/**",
-        "coverage/**",
-        ".git/**",
-        "**/node_modules/**",
-    ],
+    ...baseConfig,
+    tap: { testFiles },
+    concurrency: parseConcurrency(process.env.MUTATION_CONCURRENCY),
 };

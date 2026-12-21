@@ -27,25 +27,21 @@ export interface VerifyEnvironment {
 /**
  * Build the shell-script list checked by shellcheck.
  *
- * @param options The script directory names and whether the mutation runner exists.
+ * @param options The script directory names.
  * @param options.scriptNames File names in the scripts directory.
- * @param options.mutationRunnerExists Whether tools/mutation/run.sh exists.
  * @returns The repo-relative shell script paths in stable order.
  */
 export function shellFilesFor(options: {
     /** File names in the scripts directory. */
     readonly scriptNames: readonly string[];
-    /** Whether tools/mutation/run.sh exists. */
-    readonly mutationRunnerExists: boolean;
 }): string[] {
-    const { scriptNames, mutationRunnerExists } = options;
+    const { scriptNames } = options;
     return [
         ...scriptNames
             .filter((name) => name.endsWith(".sh"))
             .sort(compareCodeUnits)
             .map((name) => `scripts/${name}`),
         ".githooks/pre-commit",
-        ...(mutationRunnerExists ? ["tools/mutation/run.sh"] : []),
     ];
 }
 
@@ -88,6 +84,7 @@ export function runVerifyCli(
                     "--test",
                     "scripts/core/*.test.mts",
                     "scripts/adapters/*.test.mts",
+                    "tools/mutation/*.test.mjs",
                 ],
             },
             {

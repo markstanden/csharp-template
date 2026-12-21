@@ -62,10 +62,12 @@ Guidance for AI agents and humans working in this repository.
   Microsoft.Testing.Platform (`global.json`) and generate Cobertura with
   `Microsoft.Testing.Extensions.CodeCoverage`; never duplicate coverage thresholds
   in the csproj or package scripts.
-- `tools/mutation/` holds the Stryker.NET configs + `run.sh` and the private
-  StrykerJS harness (`package.json`/lockfile, `stryker-js.config.mjs`); reports go
-  to the gitignored `.mutation-testing/`. Mutation is audit-only, never a gate
-  entry.
+- `tools/mutation/` holds the Stryker.NET configs, `mutation-harness.config.json`
+  (image pin, coverage, StrykerJS and .NET targets), `stryker-config.mjs`,
+  `scope.json`, `verify-config.mjs` and the private StrykerJS harness
+  (`package.json`/lockfile, `stryker-js.config.mjs`); reports go to the
+  gitignored `.mutation-testing/`. Mutation is audit-only, never a gate entry;
+  the installed `mutation-harness` host launcher owns the container run.
 
 ## Guardrails (do not bypass)
 
@@ -119,12 +121,14 @@ Guidance for AI agents and humans working in this repository.
 tests/__dotnet_template__.Core.Tests/__dotnet_template__.Core.Tests.csproj
 --filter-method "*Greet*"` (xunit's MTP filter option); run `npm test` for the
   script suite; run `./scripts/verify.sh` and `defined comply` before committing.
-- Mutation audit: `./tools/mutation/run.sh` (Stryker.NET 5.2.0 pinned in
-  `.config/dotnet-tools.json`), one `stryker-*.json` config per `src/*` project,
-  each `"test-runner": "mtp"`; and `npm --prefix tools/mutation run
-mutation:scripts` (StrykerJS, own lockfile) for the script tooling. Do not patch
-  a tracked csproj by hand and do not run mutation while editing the tree. Read
-  survivor clusters, not just the percentage.
+- Mutation audit: `MUTATION_CONCURRENCY=16 mutation-harness audit` (or
+  `mutation-harness dry --foreground` for the StrykerJS dry run) runs coverage,
+  the two .NET targets (Stryker.NET 5.2.0 pinned in `.config/dotnet-tools.json`,
+  one `stryker-*.json` config per `src/*` project, each `"test-runner": "mtp"`),
+  StrykerJS (own lockfile), summary and baseline in the pinned container image.
+  `npm --prefix tools/mutation run mutation:scripts` remains for StrykerJS-only
+  iteration. Do not patch a tracked csproj by hand and do not run mutation while
+  editing the tree. Read survivor clusters, not just the percentage.
 
 ## Workflow
 
@@ -139,9 +143,9 @@ mutation:scripts` (StrykerJS, own lockfile) for the script tooling. Do not patch
 7. CI runs the managed `defined--verify.yml` gate, `dotnet--verify.yml`
    (`verify.sh`) and secretless `sonarqube--scan.yml` analysis on push to `main`
    and on pull requests.
-8. Optionally run `./tools/mutation/run.sh` and/or `npm --prefix tools/mutation run
-mutation:scripts` after significant logic changes and triage survivors; neither
-   is ever required for a green gate.
+8. Optionally run `mutation-harness audit` (or `npm --prefix tools/mutation run
+mutation:scripts` for script-only iteration) after significant logic changes
+   and triage survivors; neither is ever required for a green gate.
 
 To rebuild from a clean slate (e.g. to confirm there are no stale artifacts), run
 `./scripts/clean.sh` first — it removes `bin/`, `obj/`, `TestResults/`,
@@ -156,7 +160,7 @@ inside `.git`). Use `--dry-run` to preview.
 - `README.md` — getting started and project overview; per-project rules live in
   `src/<Project>/{README,AGENTS}.md` and `scripts/{core,adapters}/{README,AGENTS}.md`.
 - `tools/mutation/README.md` — mutation audit usage, MTP workaround, StrykerJS
-  harness and WSL/container notes.
+  harness, container caps/overrides and baseline notes.
 
 <!-- defined:start -->
 

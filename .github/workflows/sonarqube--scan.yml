@@ -89,6 +89,8 @@ jobs:
                     /d:sonar.scanner.scanAll=true \
                     /d:sonar.coverageReportPaths=coverage/sonar/SonarQube.xml \
                     /d:sonar.javascript.lcov.reportPaths=coverage/lcov.info \
+                    /d:sonar.test.inclusions=**/*.test.mts,**/*.test.mjs \
+                    /d:sonar.coverage.exclusions=tools/** \
                     /d:sonar.qualitygate.wait=true
 
             - name: Run .NET tests with coverage

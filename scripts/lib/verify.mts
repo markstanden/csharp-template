@@ -47,9 +47,6 @@ function createEnvironment(metaUrl: string): VerifyEnvironment {
         runner: createCommandRunner(),
         shellFiles: shellFilesFor({
             scriptNames,
-            mutationRunnerExists: fileExists(
-                joinPath(root, "tools/mutation/run.sh"),
-            ),
         }),
         shellcheck: findExecutable(
             "shellcheck",

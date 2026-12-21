@@ -197,6 +197,12 @@ carries the grouped per-module table, totals, strict/covered scores, dry-run
 net time, timeout fan-out and NotCovering tests; raw reports stay gitignored.
 Never hand-edit it.
 
+SonarQube excludes `tools/**` from coverage
+(`.github/workflows/sonarqube--scan.yml`) to mirror the gate's coverage
+boundary: audit tooling stays analysed for issues but is not counted as
+uncovered product source. Script test files are classified via
+`sonar.test.inclusions`.
+
 ## Survivor triage
 
 The 2026-12-19 triage closed every assertion and boundary gap with tests in

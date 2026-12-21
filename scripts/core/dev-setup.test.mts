@@ -1092,7 +1092,7 @@ test("runDevSetupCli_ExistingEnvAndNonScriptEntries_ReportsWarnFallback", () => 
     );
 });
 
-test("runDevSetupCli_ChmodsOnlyShellScriptsAndSkipsAbsentHookAndRunner", () => {
+test("runDevSetupCli_ChmodsOnlyShellScriptsAndSkipsAbsentHook", () => {
     // Arrange
     const fake = createFakeEnvironment({
         files: successFiles({

@@ -1,10 +1,11 @@
 # Mutation audit harness
 
-The audit is on demand and audit-only: `.defined.json` and the gate carry no
-mutation entry, and nothing here runs in the normal test suite or CI. The
-engine, images, CLI and installed host launcher live in `mutation-harness`;
-this repo owns its mutation config, Stryker.NET/StrykerJS/TypeScript pins,
-scope, exclusions and baseline.
+The audit is on demand and audit-only: `.defined.json` carries no mutation
+entry, and no score enters the gate. Its config/helper tests and
+`verify-config.mjs` check do run in the node suite and gate. The engine, images,
+CLI and installed host launcher live in `mutation-harness`; this repo owns its
+mutation config, Stryker.NET/StrykerJS/TypeScript pins, scope, exclusions and
+baseline.
 
 After a container audit, run `dotnet restore` before host `dotnet build` or
 `./scripts/verify.sh`: the container rewrites `obj` project assets against its
@@ -94,8 +95,8 @@ pin (`ghcr.io/markstanden/mutation-harness-dotnet:0a46267771cc@sha256:...`),
 the coverage command (kept in sync with `.defined.json`'s
 `coverage.node.command`, which writes `coverage/lcov.info`, and checked by
 `verify-config.mjs`), `stryker` with `cwd: "."`, the local StrykerJS command,
-`report: ".mutation-testing/report.json"` and the engine default
-`forceArgs`/`dryArgs` (`["--force"]`, `["--dryRunOnly"]`), and the two `dotnet`
+`report: ".mutation-testing/report.json"` (omitting `forceArgs`/`dryArgs` uses
+the engine defaults `["--force"]` and `["--dryRunOnly"]`), and the two `dotnet`
 targets in audit order (Core, Adapters). Omitting `image` rides the latest
 published default image with a stderr notice; a written pin must be
 digest-pinned.

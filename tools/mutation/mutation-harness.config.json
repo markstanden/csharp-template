@@ -1,24 +1,81 @@
 {
-    "schemaVersion": 1,
-    "image": "ghcr.io/markstanden/mutation-harness-dotnet:0a46267771cc@sha256:b191613f0bce188dbdcd225fe8a09229d04f1c06c0db39a32012810ab34f3d8e",
+    "schemaVersion": 2,
+    "image": "ghcr.io/markstanden/mutation-harness-dotnet:v0.2.0@sha256:bd577f0fbf1df534fda3b051eb502a0904f91fe1689317a6103b6c6e85ac3c2d",
     "coverage": {
         "command": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'"
     },
     "stryker": {
         "cwd": ".",
-        "command": "tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs",
-        "report": ".mutation-testing/report.json"
+        "runner": "tap",
+        "testGlobs": [
+            "*.test.mts"
+        ],
+        "mutate": [
+            "scripts/core/**/*.mts",
+            "scripts/adapters/**/*.mts",
+            "!**/*.test.mts",
+            "!scripts/adapters/property-seed.mts"
+        ],
+        "timeoutMS": 10000,
+        "timeoutFactor": 0.1,
+        "dryRunTimeoutMinutes": 10,
+        "thresholds": {
+            "high": 100,
+            "low": 0,
+            "break": 0
+        },
+        "incremental": false
     },
     "dotnet": [
         {
             "name": "Core",
             "testProjectDir": "tests/__dotnet_template__.Core.Tests",
-            "configPath": "tools/mutation/stryker-core.json"
+            "strykerConfig": {
+                "stryker-config": {
+                    "project": "__dotnet_template__.Core.csproj",
+                    "mutation-level": "Standard",
+                    "mutate": [
+                        "**/*.cs"
+                    ],
+                    "test-runner": "mtp",
+                    "coverage-analysis": "perTest",
+                    "reporters": [
+                        "json",
+                        "cleartext"
+                    ],
+                    "thresholds": {
+                        "high": 100,
+                        "low": 0,
+                        "break": 0
+                    },
+                    "concurrency": 4
+                }
+            }
         },
         {
             "name": "Adapters",
             "testProjectDir": "tests/__dotnet_template__.Adapters.Tests",
-            "configPath": "tools/mutation/stryker-adapters.json"
+            "strykerConfig": {
+                "stryker-config": {
+                    "project": "__dotnet_template__.Adapters.csproj",
+                    "mutation-level": "Standard",
+                    "mutate": [
+                        "**/*.cs"
+                    ],
+                    "test-runner": "mtp",
+                    "coverage-analysis": "perTest",
+                    "reporters": [
+                        "json",
+                        "cleartext"
+                    ],
+                    "thresholds": {
+                        "high": 100,
+                        "low": 0,
+                        "break": 0
+                    },
+                    "concurrency": 4
+                }
+            }
         }
     ]
 }

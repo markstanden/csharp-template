@@ -3,8 +3,8 @@
     "private": true,
     "description": "Repository tooling for the template: script tests, typecheck and property tests",
     "scripts": {
-        "test": "node --test 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'",
-        "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts'",
+        "test": "node --test 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts' 'tools/mutation/*.test.mjs'",
+        "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include='scripts/core/**/*.mts' --test-coverage-include='scripts/adapters/**/*.mts' --test-coverage-exclude='**/*.test.mts' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info 'scripts/core/*.test.mts' 'scripts/adapters/*.test.mts' 'tools/mutation/*.test.mjs'",
         "typecheck": "tsc --noEmit"
     },
     "devDependencies": {

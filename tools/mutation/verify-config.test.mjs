@@ -16,6 +16,8 @@ const MODULE_DIR = import.meta.dirname;
 const DIGEST = "a".repeat(64);
 const VALID_IMAGE = `ghcr.io/markstanden/mutation-harness-dotnet:0a46267771cc@sha256:${DIGEST}`;
 const COVERAGE_COMMAND = "npm run test:coverage";
+const STRIKER_COMMAND =
+    "tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs";
 
 function baseHarness() {
     return {
@@ -24,8 +26,7 @@ function baseHarness() {
         coverage: { command: COVERAGE_COMMAND },
         stryker: {
             cwd: ".",
-            command:
-                "tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs",
+            command: STRIKER_COMMAND,
             report: ".mutation-testing/report.json",
         },
         dotnet: [
@@ -139,7 +140,52 @@ const CASES = [
                 image: "ghcr.io/markstanden/mutation-harness-dotnet:0a46267771cc",
             },
         }),
-        expected: { status: 1, stream: "stderr", fragment: "image=" },
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "must be digest-pinned",
+        },
+    },
+    {
+        behaviour: "rejects a short digest pin",
+        mutate: () => ({
+            harness: {
+                ...baseHarness(),
+                image: `ghcr.io/markstanden/mutation-harness-dotnet:0a46267771cc@sha256:${"a".repeat(63)}`,
+            },
+        }),
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "must be digest-pinned",
+        },
+    },
+    {
+        behaviour: "rejects a non-hex digest pin",
+        mutate: () => ({
+            harness: {
+                ...baseHarness(),
+                image: `ghcr.io/markstanden/mutation-harness-dotnet:0a46267771cc@sha256:${"g".repeat(64)}`,
+            },
+        }),
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "must be digest-pinned",
+        },
+    },
+    {
+        behaviour: "rejects an omitted image pin",
+        mutate: () => {
+            const harness = baseHarness();
+            delete harness.image;
+            return { harness };
+        },
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "must be digest-pinned",
+        },
     },
     {
         behaviour: "rejects wrong .NET target order",
@@ -152,6 +198,35 @@ const CASES = [
             status: 1,
             stream: "stderr",
             fragment: "dotnet=Adapters,Core",
+        },
+    },
+    {
+        behaviour: "rejects a wrong StrykerJS working directory",
+        mutate: () => {
+            const harness = baseHarness();
+            harness.stryker = { ...harness.stryker, cwd: "tools/mutation" };
+            return { harness };
+        },
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "stryker.cwd=tools/mutation",
+        },
+    },
+    {
+        behaviour: "rejects a wrong StrykerJS command",
+        mutate: () => {
+            const harness = baseHarness();
+            harness.stryker = {
+                ...harness.stryker,
+                command: "npx stryker run",
+            };
+            return { harness };
+        },
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "stryker.command=npx stryker run",
         },
     },
     {
@@ -174,6 +249,54 @@ const CASES = [
         expected: { status: 1, stream: "stderr", fragment: "coverage=" },
     },
     {
+        behaviour: "rejects a missing core mutate selector",
+        mutate: () => ({
+            scope: {
+                ...baseScope(),
+                mutate: baseScope().mutate.filter(
+                    (pattern) => pattern !== "scripts/core/**/*.mts",
+                ),
+            },
+        }),
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "missing=scripts/core/**/*.mts",
+        },
+    },
+    {
+        behaviour: "rejects a missing adapters mutate selector",
+        mutate: () => ({
+            scope: {
+                ...baseScope(),
+                mutate: baseScope().mutate.filter(
+                    (pattern) => pattern !== "scripts/adapters/**/*.mts",
+                ),
+            },
+        }),
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "missing=scripts/adapters/**/*.mts",
+        },
+    },
+    {
+        behaviour: "rejects a missing test mutate exclusion",
+        mutate: () => ({
+            scope: {
+                ...baseScope(),
+                mutate: baseScope().mutate.filter(
+                    (pattern) => pattern !== "!**/*.test.mts",
+                ),
+            },
+        }),
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "missing=!**/*.test.mts",
+        },
+    },
+    {
         behaviour: "rejects a missing property-seed mutate exclusion",
         mutate: () => ({
             scope: {
@@ -184,7 +307,11 @@ const CASES = [
                 ),
             },
         }),
-        expected: { status: 1, stream: "stderr", fragment: "missing=" },
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "missing=!scripts/adapters/property-seed.mts",
+        },
     },
     {
         behaviour: "rejects a missing .NET target config path",
@@ -223,6 +350,23 @@ const CASES = [
             status: 1,
             stream: "stderr",
             fragment: "missing path testProjectDir=",
+        },
+    },
+    {
+        behaviour: "rejects a non-string .NET target test project directory",
+        mutate: () => ({
+            harness: {
+                ...baseHarness(),
+                dotnet: [
+                    { ...baseHarness().dotnet[0], testProjectDir: null },
+                    baseHarness().dotnet[1],
+                ],
+            },
+        }),
+        expected: {
+            status: 1,
+            stream: "stderr",
+            fragment: "missing path testProjectDir=null",
         },
     },
 ];

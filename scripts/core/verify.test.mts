@@ -83,7 +83,7 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
             code: 0,
             commands: [
                 "/usr/bin/shellcheck scripts/a.sh .githooks/pre-commit",
-                "node --test scripts/core/*.test.mts scripts/adapters/*.test.mts",
+                "node --test scripts/core/*.test.mts scripts/adapters/*.test.mts tools/mutation/*.test.mjs",
                 "/repo/node_modules/.bin/tsc --noEmit",
                 "/repo/scripts/dotnet-format.sh",
                 "dotnet build App.slnx --verbosity quiet",

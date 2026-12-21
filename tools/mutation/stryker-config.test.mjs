@@ -17,10 +17,19 @@ test("parseConcurrency returns the worker count for a positive integer", () => {
 });
 
 // Why not use property here: fixed invalid concurrency inputs, not a law
-const INVALID_CONCURRENCY = ["0", "-1", "abc", "1.5", "9007199254740992"];
+const INVALID_CONCURRENCY = [
+    "0",
+    "-1",
+    "abc",
+    "1.5",
+    " ",
+    " 16",
+    "16 ",
+    "9007199254740992",
+];
 
 for (const raw of INVALID_CONCURRENCY) {
-    test(`parseConcurrency throws a diagnostic when given ${raw}`, () => {
+    test(`parseConcurrency throws a diagnostic when given ${JSON.stringify(raw)}`, () => {
         // Act & Assert
         assert.throws(() => parseConcurrency(raw), {
             name: "TypeError",
@@ -29,13 +38,11 @@ for (const raw of INVALID_CONCURRENCY) {
     });
 }
 
-test("selectTestFiles removes excluded tests and sorts codepoint order", () => {
+test("selectTestFiles removes named exclusions", () => {
     // Arrange
     const gitFiles = [
-        "scripts/core/b.test.mts",
-        "scripts/adapters/a.test.mts",
+        "scripts/core/a.test.mts",
         "scripts/core/excluded.test.mts",
-        "",
     ].join("\n");
 
     // Act
@@ -45,8 +52,41 @@ test("selectTestFiles removes excluded tests and sorts codepoint order", () => {
     });
 
     // Assert
+    assert.deepEqual(files, ["scripts/core/a.test.mts"]);
+});
+
+test("selectTestFiles trims paths and drops blank or whitespace lines", () => {
+    // Arrange
+    const gitFiles =
+        "  scripts/core/a.test.mts  \n\n   \nscripts/core/b.test.mts\n";
+
+    // Act
+    const files = selectTestFiles({ gitFiles, excludedTests: new Set() });
+
+    // Assert
     assert.deepEqual(files, [
-        "scripts/adapters/a.test.mts",
+        "scripts/core/a.test.mts",
+        "scripts/core/b.test.mts",
+    ]);
+});
+
+test("selectTestFiles sorts paths in codepoint order", () => {
+    // Arrange
+    const gitFiles = [
+        "scripts/core/b.test.mts",
+        "scripts/core/a.test.mts",
+        "scripts/core/B.test.mts",
+        "scripts/core/a.test.mts",
+    ].join("\n");
+
+    // Act
+    const files = selectTestFiles({ gitFiles, excludedTests: new Set() });
+
+    // Assert
+    assert.deepEqual(files, [
+        "scripts/core/B.test.mts",
+        "scripts/core/a.test.mts",
+        "scripts/core/a.test.mts",
         "scripts/core/b.test.mts",
     ]);
 });

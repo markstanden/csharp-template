@@ -84,6 +84,7 @@ export function runVerifyCli(
                     "--test",
                     "scripts/core/*.test.mts",
                     "scripts/adapters/*.test.mts",
+                    "tools/mutation/*.test.mjs",
                 ],
             },
             {

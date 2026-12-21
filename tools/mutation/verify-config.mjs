@@ -32,7 +32,7 @@ if (harness.schemaVersion !== 1) {
     problems.push(`schemaVersion=${harness.schemaVersion}`);
 }
 if (typeof harness.image !== "string" || !digestPin.test(harness.image)) {
-    problems.push(`image=${harness.image}`);
+    problems.push(`image=${harness.image} (must be digest-pinned)`);
 } else if (
     harness.image.slice(0, harness.image.indexOf("@")).endsWith(":latest")
 ) {
@@ -40,6 +40,14 @@ if (typeof harness.image !== "string" || !digestPin.test(harness.image)) {
 }
 if (targetNames.join(",") !== "Core,Adapters") {
     problems.push(`dotnet=${targetNames.join(",")}`);
+}
+const expectedStrykerCommand =
+    "tools/mutation/node_modules/.bin/stryker run tools/mutation/stryker-js.config.mjs";
+if (harness.stryker?.cwd !== ".") {
+    problems.push(`stryker.cwd=${harness.stryker?.cwd}`);
+}
+if (harness.stryker?.command !== expectedStrykerCommand) {
+    problems.push(`stryker.command=${harness.stryker?.command}`);
 }
 if (harness.stryker?.report !== baseConfig.jsonReporter?.fileName) {
     problems.push(

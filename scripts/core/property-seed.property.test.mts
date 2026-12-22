@@ -13,12 +13,46 @@ function isOverrideSeed(seedText: string, resolved: number): boolean {
 }
 
 /**
+ * Whether resolveSeed rejects an override outside the non-negative digits
+ * grammar with the documented error.
+ */
+function isMalformedOverrideRejected(seedText: string): boolean {
+    try {
+        resolveSeed({
+            env: { PROPERTY_SEED: seedText },
+            random: () => 0.5,
+        });
+        return false;
+    } catch (error) {
+        return (
+            error instanceof Error &&
+            error.message === "PROPERTY_SEED must be a non-negative integer"
+        );
+    }
+}
+
+/**
  * The documented override domain: zero and any non-negative integer seed text
  * up to the signed 32-bit range.
  */
 const overrideSeedArbitrary = fc
     .oneof(fc.constant(0), fc.integer({ min: 1, max: 2_000_000_000 }))
     .map(String);
+
+/**
+ * The documented malformed override domain: the empty string, or any string
+ * containing at least one character outside ASCII digits.
+ */
+const malformedOverrideArbitrary = fc.oneof(
+    fc.constant(""),
+    fc
+        .tuple(
+            fc.string(),
+            fc.constantFrom(" ", "\t", "\n", "-", "+", ".", "a", "Z", "_"),
+            fc.string(),
+        )
+        .map(([before, bad, after]) => `${before}${bad}${after}`),
+);
 
 /**
  * The documented override law: a valid PROPERTY_SEED override always resolves
@@ -43,6 +77,23 @@ test("resolveSeed_ForAnyOverride_ReturnsOverride", () => {
     });
 });
 
+/**
+ * The documented refusal law: an override outside the non-negative digits
+ * grammar is rejected with the documented error.
+ */
+test("resolveSeed_ForAnyMalformedOverride_Throws", () => {
+    // Act & Assert
+    assert.doesNotThrow(() => {
+        fc.assert(
+            fc.property(malformedOverrideArbitrary, (seedText) => {
+                // Act & Assert
+                return isMalformedOverrideRejected(seedText);
+            }),
+            { seed: PROPERTY_SEED },
+        );
+    });
+});
+
 test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
     // Act
     const samples = fc.sample(overrideSeedArbitrary, {
@@ -56,6 +107,32 @@ test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
         samples.some((sample) => Number(sample) > 0),
         true,
         "a positive override is reached",
+    );
+});
+
+test("malformedOverrideArbitrary_reachesEmptyAndIllegalShapes", () => {
+    // Act
+    const samples = fc.sample(malformedOverrideArbitrary, {
+        seed: PROPERTY_SEED,
+        numRuns: 400,
+    });
+
+    // Assert
+    assert.equal(samples.includes(""), true, "the empty override is reached");
+    assert.equal(
+        samples.some((sample) => sample.includes("-")),
+        true,
+        "a negative override is reached",
+    );
+    assert.equal(
+        samples.some((sample) => sample.includes(".")),
+        true,
+        "a decimal override is reached",
+    );
+    assert.equal(
+        samples.some((sample) => /\s/u.test(sample)),
+        true,
+        "a whitespace override is reached",
     );
 });
 
@@ -86,6 +163,17 @@ const MUTATIONS: MutationCase[] = [
             "an off-by-one resolver returns a different seed, so the equality clause must reject it",
         expected: false,
         judge: () => isOverrideSeed(CANARY_OVERRIDE, 12346),
+    },
+    {
+        because: "control: the real resolver rejects a whitespace override",
+        expected: true,
+        judge: () => isMalformedOverrideRejected(" "),
+    },
+    {
+        because:
+            "a valid digits-only override resolves, so the malformed-override clause must return false",
+        expected: false,
+        judge: () => isMalformedOverrideRejected(CANARY_OVERRIDE),
     },
 ];
 

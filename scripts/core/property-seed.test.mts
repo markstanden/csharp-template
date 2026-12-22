@@ -26,31 +26,6 @@ test("resolveSeed_InvalidOverride_Throws", () => {
     );
 });
 
-const MALFORMED_OVERRIDES = [
-    { label: "Empty", value: "" },
-    { label: "Whitespace", value: " " },
-    { label: "Negative", value: "-1" },
-    { label: "Decimal", value: "1.5" },
-    { label: "LeadingText", value: "abc42" },
-    { label: "TrailingText", value: "42abc" },
-    { label: "TrailingSpace", value: "42 " },
-];
-
-// Why not use property here: the malformed shapes are fixed validation boundary cases, not a law over generated strings.
-for (const row of MALFORMED_OVERRIDES) {
-    test(`resolveSeed_InvalidOverride${row.label}_Throws`, () => {
-        // Act & Assert
-        assert.throws(
-            () =>
-                resolveSeed({
-                    env: { PROPERTY_SEED: row.value },
-                    random: () => 0.5,
-                }),
-            /PROPERTY_SEED must be a non-negative integer/u,
-        );
-    });
-}
-
 test("resolveSeed_CiPin_ReturnsCommittedPin", () => {
     // Act
     const seeds = [

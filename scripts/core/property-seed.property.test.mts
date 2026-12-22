@@ -36,8 +36,9 @@ function isMalformedOverrideRejected(seedText: string): boolean {
 const MAX_OVERRIDE_SEED = 2_000_000_000;
 
 /**
- * The generated override domain: zero, the documented maximum, and any
- * positive integer seed text up to 2,000,000,000.
+ * The generated override domain: zero and positive integer seed text up to
+ * the sampling cap `MAX_OVERRIDE_SEED`; the contract accepts any non-negative
+ * ASCII digits string.
  */
 const overrideSeedArbitrary = fc
     .oneof(
@@ -131,7 +132,7 @@ test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
     assert.equal(
         samples.includes(String(MAX_OVERRIDE_SEED)),
         true,
-        "the maximum override is reached",
+        "the sampling cap is reached",
     );
 });
 

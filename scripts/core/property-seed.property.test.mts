@@ -26,32 +26,52 @@ function isMalformedOverrideRejected(seedText: string): boolean {
     } catch (error) {
         return (
             error instanceof Error &&
-            error.message === "PROPERTY_SEED must be a non-negative integer"
+            error.message.includes(
+                "PROPERTY_SEED must be a non-negative integer",
+            )
         );
     }
 }
 
+const MAX_OVERRIDE_SEED = 2_000_000_000;
+
 /**
- * The documented override domain: zero and any non-negative integer seed text
- * up to the signed 32-bit range.
+ * The generated override domain: zero, the documented maximum, and any
+ * positive integer seed text up to 2,000,000,000.
  */
 const overrideSeedArbitrary = fc
-    .oneof(fc.constant(0), fc.integer({ min: 1, max: 2_000_000_000 }))
+    .oneof(
+        fc.constant(0),
+        fc.constant(MAX_OVERRIDE_SEED),
+        fc.integer({ min: 1, max: MAX_OVERRIDE_SEED - 1 }),
+    )
     .map(String);
 
 /**
- * The documented malformed override domain: the empty string, or any string
- * containing at least one character outside ASCII digits.
+ * The documented malformed override domain: the empty string, the documented
+ * malformed boundary shapes, and any other string outside the non-negative
+ * ASCII digits grammar.
  */
 const malformedOverrideArbitrary = fc.oneof(
     fc.constant(""),
+    fc.constantFrom(
+        " ",
+        "\r42",
+        " 42",
+        "-1",
+        "1.5",
+        "abc42",
+        "42abc",
+        "42 ",
+        "1e5",
+        "0x10",
+        "3,000",
+        "١٢",
+        "１",
+    ),
     fc
-        .tuple(
-            fc.string(),
-            fc.constantFrom(" ", "\t", "\n", "-", "+", ".", "a", "Z", "_"),
-            fc.string(),
-        )
-        .map(([before, bad, after]) => `${before}${bad}${after}`),
+        .string({ unit: "grapheme" })
+        .map((text) => (/^\d+$/u.test(text) ? `${text}x` : text)),
 );
 
 /**
@@ -108,31 +128,76 @@ test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
         true,
         "a positive override is reached",
     );
+    assert.equal(
+        samples.includes(String(MAX_OVERRIDE_SEED)),
+        true,
+        "the maximum override is reached",
+    );
 });
+
+/** Whether any code point in the text sits outside ASCII. */
+function hasNonAscii(text: string): boolean {
+    return [...text].some((char) => (char.codePointAt(0) ?? 0) > 0x7f);
+}
 
 test("malformedOverrideArbitrary_reachesEmptyAndIllegalShapes", () => {
     // Act
     const samples = fc.sample(malformedOverrideArbitrary, {
         seed: PROPERTY_SEED,
-        numRuns: 400,
+        numRuns: 600,
     });
 
     // Assert
     assert.equal(samples.includes(""), true, "the empty override is reached");
     assert.equal(
-        samples.some((sample) => sample.includes("-")),
+        samples.includes(" "),
         true,
-        "a negative override is reached",
+        "the whitespace-only override is reached",
     );
     assert.equal(
-        samples.some((sample) => sample.includes(".")),
+        samples.includes("-1"),
         true,
-        "a decimal override is reached",
+        "the negative override is reached",
     );
     assert.equal(
-        samples.some((sample) => /\s/u.test(sample)),
+        samples.includes("1.5"),
         true,
-        "a whitespace override is reached",
+        "the decimal override is reached",
+    );
+    assert.equal(
+        samples.includes("abc42"),
+        true,
+        "the leading-text override is reached",
+    );
+    assert.equal(
+        samples.includes("42abc"),
+        true,
+        "the trailing-text override is reached",
+    );
+    assert.equal(
+        samples.includes("42 "),
+        true,
+        "the trailing-space override is reached",
+    );
+    assert.equal(
+        samples.includes("1e5"),
+        true,
+        "the numeric-looking text override is reached",
+    );
+    assert.equal(
+        samples.includes("0x10"),
+        true,
+        "the hexadecimal-looking override is reached",
+    );
+    assert.equal(
+        samples.includes("١٢"),
+        true,
+        "the non-ASCII digit override is reached",
+    );
+    assert.equal(
+        samples.some(hasNonAscii),
+        true,
+        "a non-ASCII override is reached",
     );
 });
 

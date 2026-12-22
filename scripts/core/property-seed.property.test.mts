@@ -13,12 +13,67 @@ function isOverrideSeed(seedText: string, resolved: number): boolean {
 }
 
 /**
- * The documented override domain: zero and any non-negative integer seed text
- * up to the signed 32-bit range.
+ * Whether resolveSeed rejects an override outside the non-negative digits
+ * grammar with the documented error.
+ */
+function isMalformedOverrideRejected(seedText: string): boolean {
+    try {
+        resolveSeed({
+            env: { PROPERTY_SEED: seedText },
+            random: () => 0.5,
+        });
+        return false;
+    } catch (error) {
+        return (
+            error instanceof Error &&
+            error.message.includes(
+                "PROPERTY_SEED must be a non-negative integer",
+            )
+        );
+    }
+}
+
+const MAX_OVERRIDE_SEED = 2_000_000_000;
+
+/**
+ * The generated override domain: zero and positive integer seed text up to
+ * the sampling cap `MAX_OVERRIDE_SEED`; the contract accepts any non-negative
+ * ASCII digits string.
  */
 const overrideSeedArbitrary = fc
-    .oneof(fc.constant(0), fc.integer({ min: 1, max: 2_000_000_000 }))
+    .oneof(
+        fc.constant(0),
+        fc.constant(MAX_OVERRIDE_SEED),
+        fc.integer({ min: 1, max: MAX_OVERRIDE_SEED - 1 }),
+    )
     .map(String);
+
+/**
+ * The documented malformed override domain: the empty string, the documented
+ * malformed boundary shapes, and any other string outside the non-negative
+ * ASCII digits grammar.
+ */
+const malformedOverrideArbitrary = fc.oneof(
+    fc.constant(""),
+    fc.constantFrom(
+        " ",
+        "\r42",
+        " 42",
+        "-1",
+        "1.5",
+        "abc42",
+        "42abc",
+        "42 ",
+        "1e5",
+        "0x10",
+        "3,000",
+        "١٢",
+        "１",
+    ),
+    fc
+        .string({ unit: "grapheme" })
+        .map((text) => (/^\d+$/u.test(text) ? `${text}x` : text)),
+);
 
 /**
  * The documented override law: a valid PROPERTY_SEED override always resolves
@@ -43,6 +98,23 @@ test("resolveSeed_ForAnyOverride_ReturnsOverride", () => {
     });
 });
 
+/**
+ * The documented refusal law: an override outside the non-negative digits
+ * grammar is rejected with the documented error.
+ */
+test("resolveSeed_ForAnyMalformedOverride_Throws", () => {
+    // Act & Assert
+    assert.doesNotThrow(() => {
+        fc.assert(
+            fc.property(malformedOverrideArbitrary, (seedText) => {
+                // Act & Assert
+                return isMalformedOverrideRejected(seedText);
+            }),
+            { seed: PROPERTY_SEED },
+        );
+    });
+});
+
 test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
     // Act
     const samples = fc.sample(overrideSeedArbitrary, {
@@ -56,6 +128,77 @@ test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
         samples.some((sample) => Number(sample) > 0),
         true,
         "a positive override is reached",
+    );
+    assert.equal(
+        samples.includes(String(MAX_OVERRIDE_SEED)),
+        true,
+        "the sampling cap is reached",
+    );
+});
+
+/** Whether any code point in the text sits outside ASCII. */
+function hasNonAscii(text: string): boolean {
+    return [...text].some((char) => (char.codePointAt(0) ?? 0) > 0x7f);
+}
+
+test("malformedOverrideArbitrary_reachesEmptyAndIllegalShapes", () => {
+    // Act
+    const samples = fc.sample(malformedOverrideArbitrary, {
+        seed: PROPERTY_SEED,
+        numRuns: 600,
+    });
+
+    // Assert
+    assert.equal(samples.includes(""), true, "the empty override is reached");
+    assert.equal(
+        samples.includes(" "),
+        true,
+        "the whitespace-only override is reached",
+    );
+    assert.equal(
+        samples.includes("-1"),
+        true,
+        "the negative override is reached",
+    );
+    assert.equal(
+        samples.includes("1.5"),
+        true,
+        "the decimal override is reached",
+    );
+    assert.equal(
+        samples.includes("abc42"),
+        true,
+        "the leading-text override is reached",
+    );
+    assert.equal(
+        samples.includes("42abc"),
+        true,
+        "the trailing-text override is reached",
+    );
+    assert.equal(
+        samples.includes("42 "),
+        true,
+        "the trailing-space override is reached",
+    );
+    assert.equal(
+        samples.includes("1e5"),
+        true,
+        "the numeric-looking text override is reached",
+    );
+    assert.equal(
+        samples.includes("0x10"),
+        true,
+        "the hexadecimal-looking override is reached",
+    );
+    assert.equal(
+        samples.includes("١٢"),
+        true,
+        "the non-ASCII digit override is reached",
+    );
+    assert.equal(
+        samples.some(hasNonAscii),
+        true,
+        "a non-ASCII override is reached",
     );
 });
 
@@ -86,6 +229,17 @@ const MUTATIONS: MutationCase[] = [
             "an off-by-one resolver returns a different seed, so the equality clause must reject it",
         expected: false,
         judge: () => isOverrideSeed(CANARY_OVERRIDE, 12346),
+    },
+    {
+        because: "control: the real resolver rejects a whitespace override",
+        expected: true,
+        judge: () => isMalformedOverrideRejected(" "),
+    },
+    {
+        because:
+            "a valid digits-only override resolves, so the malformed-override clause must return false",
+        expected: false,
+        judge: () => isMalformedOverrideRejected(CANARY_OVERRIDE),
     },
 ];
 

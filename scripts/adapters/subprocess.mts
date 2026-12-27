@@ -25,9 +25,7 @@ export function createCommandRunner(): CommandRunner {
             status,
             stdout: typeof result.stdout === "string" ? result.stdout : "",
             stderr:
-                typeof result.stderr === "string"
-                    ? result.stderr
-                    : (result.error?.message ?? ""),
+                typeof result.stderr === "string" ? result.stderr : (result.error?.message ?? ""),
         };
         return captured;
     };

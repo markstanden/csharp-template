@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type {
-    CommandOptions,
-    CommandResult,
-    CommandRunner,
-} from "./command.mts";
-import {
-    runVerifyCli,
-    shellFilesFor,
-    type VerifyEnvironment,
-} from "./verify.mts";
+import type { CommandOptions, CommandResult, CommandRunner } from "./command.mts";
+import { runVerifyCli, shellFilesFor, type VerifyEnvironment } from "./verify.mts";
 
 interface RecordedCall {
     readonly command: string;
@@ -73,9 +65,7 @@ test("runVerifyCli_FullRun_RunsEveryStepInOrder", () => {
     assert.deepEqual(
         {
             code,
-            commands: fake.calls.map((call) =>
-                `${call.command} ${call.args.join(" ")}`.trim(),
-            ),
+            commands: fake.calls.map((call) => `${call.command} ${call.args.join(" ")}`.trim()),
             options: fake.calls.map((call) => call.options),
             stdout: fake.stdout,
         },

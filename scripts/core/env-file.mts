@@ -23,10 +23,7 @@ function parseEnvLine(rawLine: string): [string, string] | null {
     if (separator <= 0) {
         return null;
     }
-    return [
-        line.slice(0, separator).trim(),
-        unquote(line.slice(separator + 1).trim()),
-    ];
+    return [line.slice(0, separator).trim(), unquote(line.slice(separator + 1).trim())];
 }
 
 /**
@@ -57,11 +54,7 @@ export function parseEnvFile(text: string): Record<string, string> {
  * @param fallback The value used when the key is unset or empty.
  * @returns The resolved value.
  */
-export function envOrDefault(
-    env: NodeJS.ProcessEnv,
-    key: string,
-    fallback: string,
-): string {
+export function envOrDefault(env: NodeJS.ProcessEnv, key: string, fallback: string): string {
     const value = env[key];
     return value === undefined || value === "" ? fallback : value;
 }

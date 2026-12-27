@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-    runCleanCli,
-    selectCleanTargets,
-    type CleanEnvironment,
-} from "./clean.mts";
+import { runCleanCli, selectCleanTargets, type CleanEnvironment } from "./clean.mts";
 import type { TreeEntry } from "./tree.mts";
 
 function environment(

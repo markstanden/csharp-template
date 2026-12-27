@@ -52,10 +52,7 @@ export function shellFilesFor(options: {
  * @param args Optional flags (`--help`).
  * @returns Exit code 0 on success, or the first failing command's status.
  */
-export function runVerifyCli(
-    environment: VerifyEnvironment,
-    args: readonly string[] = [],
-): number {
+export function runVerifyCli(environment: VerifyEnvironment, args: readonly string[] = []): number {
     if (args.includes("--help") || args.includes("-h")) {
         environment.stdout.write("Usage: ./scripts/verify.sh\n");
         return 0;
@@ -70,51 +67,50 @@ export function runVerifyCli(
         return 1;
     }
 
-    const steps: { label: string; command: string; args: readonly string[] }[] =
-        [
-            {
-                label: "Running shellcheck...\n",
-                command: environment.shellcheck,
-                args: [...environment.shellFiles],
-            },
-            {
-                label: "Running script tests...\n",
-                command: "node",
-                args: [
-                    "--test",
-                    "scripts/core/*.test.mts",
-                    "scripts/adapters/*.test.mts",
-                    "tools/mutation/*.test.mjs",
-                ],
-            },
-            {
-                label: "",
-                command: tsc,
-                args: ["--noEmit"],
-            },
-            {
-                label: "",
-                command: joinPath(environment.root, "scripts/dotnet-format.sh"),
-                args: [],
-            },
-            {
-                label: "",
-                command: "dotnet",
-                args: ["build", environment.solution, "--verbosity", "quiet"],
-            },
-            {
-                label: "",
-                command: "dotnet",
-                args: [
-                    "test",
-                    "--solution",
-                    environment.solution,
-                    "--no-build",
-                    "--verbosity",
-                    "minimal",
-                ],
-            },
-        ];
+    const steps: { label: string; command: string; args: readonly string[] }[] = [
+        {
+            label: "Running shellcheck...\n",
+            command: environment.shellcheck,
+            args: [...environment.shellFiles],
+        },
+        {
+            label: "Running script tests...\n",
+            command: "node",
+            args: [
+                "--test",
+                "scripts/core/*.test.mts",
+                "scripts/adapters/*.test.mts",
+                "tools/mutation/*.test.mjs",
+            ],
+        },
+        {
+            label: "",
+            command: tsc,
+            args: ["--noEmit"],
+        },
+        {
+            label: "",
+            command: joinPath(environment.root, "scripts/dotnet-format.sh"),
+            args: [],
+        },
+        {
+            label: "",
+            command: "dotnet",
+            args: ["build", environment.solution, "--verbosity", "quiet"],
+        },
+        {
+            label: "",
+            command: "dotnet",
+            args: [
+                "test",
+                "--solution",
+                environment.solution,
+                "--no-build",
+                "--verbosity",
+                "minimal",
+            ],
+        },
+    ];
 
     for (const step of steps) {
         if (step.label !== "") {

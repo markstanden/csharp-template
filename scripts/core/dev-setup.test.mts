@@ -155,11 +155,7 @@ test("stripTemplateReadmeSection_TemplateSection_IsRemovedAndNextKept", () => {
     const stripped = stripTemplateReadmeSection(readme);
 
     // Assert
-    assert.equal(
-        stripped,
-        "# Title\n\n## Development workflow\n\nkept",
-        stripped,
-    );
+    assert.equal(stripped, "# Title\n\n## Development workflow\n\nkept", stripped);
 });
 
 test("stripTemplateOnlyBlocks_MarkedAllowance_IsRemovedAndNeighboursKept", () => {
@@ -178,11 +174,7 @@ test("stripTemplateOnlyBlocks_MarkedAllowance_IsRemovedAndNeighboursKept", () =>
     const stripped = stripTemplateOnlyBlocks(text);
 
     // Assert
-    assert.equal(
-        stripped,
-        "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
-        stripped,
-    );
+    assert.equal(stripped, "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n", stripped);
 });
 
 test("stripTemplateOnlyBlocks_CrlfMarkers_AreRemovedAndNeighboursKept", () => {
@@ -201,10 +193,7 @@ test("stripTemplateOnlyBlocks_CrlfMarkers_AreRemovedAndNeighboursKept", () => {
     const stripped = stripTemplateOnlyBlocks(text);
 
     // Assert
-    assert.equal(
-        stripped,
-        "<Project>\r\n    <ItemGroup>keep</ItemGroup>\r\n</Project>\r\n",
-    );
+    assert.equal(stripped, "<Project>\r\n    <ItemGroup>keep</ItemGroup>\r\n</Project>\r\n");
 });
 
 // Why use real-filesystem here: the rename step is filesystem work; a temporary fixture proves paths and contents both rewrite and self is excluded.
@@ -217,12 +206,7 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
         });
         mkdirSync(join(root, "scripts", "core"), { recursive: true });
         writeFileSync(
-            join(
-                root,
-                "src",
-                `${PLACEHOLDER}.Core`,
-                `${PLACEHOLDER}.Core.csproj`,
-            ),
+            join(root, "src", `${PLACEHOLDER}.Core`, `${PLACEHOLDER}.Core.csproj`),
             `<Project>${PLACEHOLDER}</Project>`,
         );
         writeFileSync(
@@ -237,10 +221,7 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
             "].join('\\n');",
             "",
         ].join("\n");
-        writeFileSync(
-            join(root, "scripts", "core", "dev-setup.test.mts"),
-            markerTestSource,
-        );
+        writeFileSync(join(root, "scripts", "core", "dev-setup.test.mts"), markerTestSource);
         const notesSource =
             "literal <!-- template-placeholder-only:start -->\nstill here\nliteral <!-- template-placeholder-only:end -->\n";
         writeFileSync(join(root, "notes.txt"), notesSource);
@@ -271,27 +252,16 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
         assert.deepEqual(
             {
                 code,
-                projectExists: existsSync(
-                    join(root, "src", "MyApp.Core", "MyApp.Core.csproj"),
-                ),
-                content: readFileSync(
-                    join(root, "src", "MyApp.Core", "MyApp.Core.csproj"),
-                    "utf8",
-                ),
-                selfUntouched: readFileSync(
-                    join(root, "scripts", "core", "dev-setup.mts"),
-                    "utf8",
-                ),
+                projectExists: existsSync(join(root, "src", "MyApp.Core", "MyApp.Core.csproj")),
+                content: readFileSync(join(root, "src", "MyApp.Core", "MyApp.Core.csproj"), "utf8"),
+                selfUntouched: readFileSync(join(root, "scripts", "core", "dev-setup.mts"), "utf8"),
                 readme: readFileSync(join(root, "README.md"), "utf8"),
                 testFixtureUntouched: readFileSync(
                     join(root, "scripts", "core", "dev-setup.test.mts"),
                     "utf8",
                 ),
                 notesUntouched: readFileSync(join(root, "notes.txt"), "utf8"),
-                targets: readFileSync(
-                    join(root, "Directory.Build.targets"),
-                    "utf8",
-                ),
+                targets: readFileSync(join(root, "Directory.Build.targets"), "utf8"),
                 staleArtifactsGone: !existsSync(join(root, "bin")),
             },
             {
@@ -302,8 +272,7 @@ test("renameProject_TemplateFixture_RenamesPathsAndContents", () => {
                 readme: "# `MyApp`\n\n## Next\n\nkeep\n",
                 testFixtureUntouched: markerTestSource,
                 notesUntouched: notesSource,
-                targets:
-                    "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
+                targets: "<Project>\n    <ItemGroup>keep</ItemGroup>\n</Project>\n",
                 staleArtifactsGone: true,
             },
         );
@@ -388,10 +357,7 @@ test("runDevSetupCli_Run_ChmodsScriptWrappersAndHook", () => {
     try {
         mkdirSync(join(root, "scripts", "lib"), { recursive: true });
         mkdirSync(join(root, ".githooks"), { recursive: true });
-        writeFileSync(
-            join(root, ".env.example"),
-            "FORMAT_ANALYZER_SEVERITY=warn\n",
-        );
+        writeFileSync(join(root, ".env.example"), "FORMAT_ANALYZER_SEVERITY=warn\n");
         const wrappers = [
             join(root, "scripts", "verify.sh"),
             join(root, ".githooks", "pre-commit"),
@@ -407,9 +373,7 @@ test("runDevSetupCli_Run_ChmodsScriptWrappersAndHook", () => {
             runner: (command: string, args: readonly string[]) => ({
                 status: 0,
                 stdout:
-                    command === "dotnet" && args[0] === "--version"
-                        ? "10.0.100\n"
-                        : "v26.0.0\n",
+                    command === "dotnet" && args[0] === "--version" ? "10.0.100\n" : "v26.0.0\n",
                 stderr: "",
             }),
         };
@@ -421,9 +385,7 @@ test("runDevSetupCli_Run_ChmodsScriptWrappersAndHook", () => {
         assert.deepEqual(
             {
                 code,
-                modes: wrappers.map(
-                    (wrapper) => statSync(wrapper).mode & 0o777,
-                ),
+                modes: wrappers.map((wrapper) => statSync(wrapper).mode & 0o777),
             },
             { code: 0, modes: [0o750, 0o750] },
         );
@@ -480,12 +442,8 @@ interface FakeEnvironment {
     readonly calls: RecordedCommand[];
 }
 
-function createFakeEnvironment(
-    options: FakeEnvironmentOptions = {},
-): FakeEnvironment {
-    const files = new Map<string, string | null>(
-        Object.entries(options.files ?? {}),
-    );
+function createFakeEnvironment(options: FakeEnvironmentOptions = {}): FakeEnvironment {
+    const files = new Map<string, string | null>(Object.entries(options.files ?? {}));
     const dirs = new Set<string>(["/repo", ...(options.dirs ?? [])]);
     const removed: string[] = [];
     const renamed: Array<readonly [string, string]> = [];
@@ -496,8 +454,7 @@ function createFakeEnvironment(
     const stderr: string[] = [];
     const addParents = (path: string): void => {
         const lastSeparator = path.lastIndexOf("/");
-        const directory =
-            lastSeparator <= 0 ? "" : path.slice(0, lastSeparator);
+        const directory = lastSeparator <= 0 ? "" : path.slice(0, lastSeparator);
         let current = "";
         for (const segment of directory.split("/")) {
             if (segment === "") {
@@ -571,10 +528,7 @@ function createFakeEnvironment(
                         if (file.startsWith(`${dir}/`)) {
                             const value = files.get(file);
                             files.delete(file);
-                            files.set(
-                                destination + file.slice(source.length),
-                                value ?? null,
-                            );
+                            files.set(destination + file.slice(source.length), value ?? null);
                         }
                     }
                 }
@@ -610,14 +564,7 @@ function createFakeEnvironment(
             files.set(destination, value ?? null);
         },
     };
-    const defaultTools = [
-        "git",
-        "shellcheck",
-        "dotnet",
-        "node",
-        "npm",
-        "apt-get",
-    ];
+    const defaultTools = ["git", "shellcheck", "dotnet", "node", "npm", "apt-get"];
     const findTool = (name: string): string | null => {
         if (options.tools !== undefined && name in options.tools) {
             return options.tools[name] ?? null;
@@ -631,9 +578,7 @@ function createFakeEnvironment(
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -662,9 +607,7 @@ function createFakeEnvironment(
     };
 }
 
-function successFiles(
-    extra: Record<string, string | null> = {},
-): Record<string, string | null> {
+function successFiles(extra: Record<string, string | null> = {}): Record<string, string | null> {
     return {
         "/repo/.env.example": "FORMAT_ANALYZER_SEVERITY=warn\n",
         ...extra,
@@ -777,11 +720,7 @@ test("renameProject_PlaceholderPathsAndContents_RenamesFilesAndSkipsSelfBinaryPl
             "/repo/notes.txt": "no placeholder",
             "/repo/README.md": `# ${PLACEHOLDER}\n\n## Creating a new project from this template\n\nremove\n\n## Next\n\nkeep\n`,
         },
-        dirs: [
-            "/repo/scripts/core",
-            "/repo/src",
-            `/repo/src/${PLACEHOLDER}.Core`,
-        ],
+        dirs: ["/repo/scripts/core", "/repo/src", `/repo/src/${PLACEHOLDER}.Core`],
     });
 
     // Act
@@ -900,13 +839,7 @@ test("renameProject_BinaryOnlyRepository_WarnsPlaceholderNotFound", () => {
 test("renameProject_ExcludedDirectories_AreSkippedBeforeStaleCleanup", () => {
     // Arrange
     const preserved = [".git", ".dotnet", ".config", "node_modules"];
-    const stale = [
-        "bin",
-        "obj",
-        "TestResults",
-        "TestResult",
-        ".mutation-testing",
-    ];
+    const stale = ["bin", "obj", "TestResults", "TestResult", ".mutation-testing"];
     const files: Record<string, string | null> = {
         "/repo/note.txt": PLACEHOLDER,
     };
@@ -939,9 +872,7 @@ test("renameProject_ExcludedDirectories_AreSkippedBeforeStaleCleanup", () => {
         },
         {
             code: 0,
-            preserved: Object.fromEntries(
-                preserved.map((directory) => [directory, PLACEHOLDER]),
-            ),
+            preserved: Object.fromEntries(preserved.map((directory) => [directory, PLACEHOLDER])),
             renamedExcludedPaths: [],
             removed: stale.map((directory) => `/repo/${directory}`).sort(),
         },
@@ -1032,11 +963,7 @@ test("renameProject_StaleArtifactsInExcludedWalkDirs_AreNotRemoved", () => {
     // Arrange
     const fake = createFakeEnvironment({
         files: { "/repo/note.txt": PLACEHOLDER },
-        dirs: [
-            "/repo/.git/bin",
-            "/repo/node_modules/obj",
-            "/repo/src/CodeCoverage",
-        ],
+        dirs: ["/repo/.git/bin", "/repo/node_modules/obj", "/repo/src/CodeCoverage"],
     });
 
     // Act
@@ -1084,9 +1011,7 @@ test("runDevSetupCli_ExistingEnvAndNonScriptEntries_ReportsWarnFallback", () => 
         {
             code,
             existing: fake.stdout.join("").includes(".env already exists"),
-            loaded: fake.stdout
-                .join("")
-                .includes("FORMAT_ANALYZER_SEVERITY=warn"),
+            loaded: fake.stdout.join("").includes("FORMAT_ANALYZER_SEVERITY=warn"),
         },
         { code: 0, existing: true, loaded: true },
     );
@@ -1143,9 +1068,7 @@ test("runDevSetupCli_MissingShellcheckNoApt_ContinuesWithWarning", () => {
     assert.deepEqual(
         {
             code,
-            warn: fake.stderr
-                .join("")
-                .includes("Could not install shellcheck automatically"),
+            warn: fake.stderr.join("").includes("Could not install shellcheck automatically"),
         },
         { code: 0, warn: true },
     );
@@ -1169,9 +1092,7 @@ test("runDevSetupCli_MissingShellcheckUpdateFails_SkipsInstallAndWarns", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1188,9 +1109,7 @@ test("runDevSetupCli_MissingShellcheckUpdateFails_SkipsInstallAndWarns", () => {
             code,
             aptCalls,
             installed: fake.stdout.join("").includes("installed via apt-get"),
-            warn: fake.stderr
-                .join("")
-                .includes("Could not install shellcheck automatically"),
+            warn: fake.stderr.join("").includes("Could not install shellcheck automatically"),
         },
         {
             code: 0,
@@ -1214,9 +1133,7 @@ test("runDevSetupCli_ShellcheckRootInstallFails_ContinuesWithWarning", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1231,9 +1148,7 @@ test("runDevSetupCli_ShellcheckRootInstallFails_ContinuesWithWarning", () => {
     assert.deepEqual(
         {
             code,
-            warn: fake.stderr
-                .join("")
-                .includes("Could not install shellcheck automatically"),
+            warn: fake.stderr.join("").includes("Could not install shellcheck automatically"),
         },
         { code: 0, warn: true },
     );
@@ -1263,9 +1178,7 @@ test("runDevSetupCli_MissingShellcheckNonRoot_UsesSudoAptGet", () => {
             installing: fake.stdout
                 .join("")
                 .includes("\n==> Installing shellcheck via apt-get...\n"),
-            installed: fake.stdout
-                .join("")
-                .includes("ok   shellcheck (installed via apt-get)"),
+            installed: fake.stdout.join("").includes("ok   shellcheck (installed via apt-get)"),
         },
         {
             code: 0,
@@ -1338,9 +1251,7 @@ test("runDevSetupCli_ShellcheckRootInstallSucceeds_ReportsInstalled", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1355,9 +1266,7 @@ test("runDevSetupCli_ShellcheckRootInstallSucceeds_ReportsInstalled", () => {
     assert.deepEqual(
         {
             code,
-            installed: fake.stdout
-                .join("")
-                .includes("ok   shellcheck (installed via apt-get)"),
+            installed: fake.stdout.join("").includes("ok   shellcheck (installed via apt-get)"),
         },
         { code: 0, installed: true },
     );
@@ -1371,9 +1280,7 @@ test("runDevSetupCli_BadDotnetVersion_FailsDependencyCheck", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "9.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "9.0.100\n",
                     stderr: "",
                 };
             }
@@ -1487,9 +1394,7 @@ test("runDevSetupCli_DotnetVersionCommandFails_FailsDependencyCheck", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1515,9 +1420,7 @@ test("runDevSetupCli_OldNodeVersion_FailsDependencyCheck", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v22.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v22.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1543,9 +1446,7 @@ test("runDevSetupCli_UnparsableNodeVersion_FailsDependencyCheck", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "unknown\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "unknown\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1571,9 +1472,7 @@ test("runDevSetupCli_NodeVersionWithLeadingText_FailsDependencyCheck", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "node v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "node v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1602,9 +1501,7 @@ test("runDevSetupCli_NodeVersionCommandFails_FailsDependencyCheck", () => {
             if (args[0] === "--version") {
                 return {
                     status: command.includes("node") ? 1 : 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1656,10 +1553,7 @@ test("runDevSetupCli_DotnetRootEmpty_DoesNotWarn", () => {
     const code = runDevSetupCli(fake.env);
 
     // Assert
-    assert.deepEqual(
-        { code, stderr: fake.stderr.join("") },
-        { code: 0, stderr: "" },
-    );
+    assert.deepEqual({ code, stderr: fake.stderr.join("") }, { code: 0, stderr: "" });
 });
 
 test("runDevSetupCli_DotnetRootWithRuntime_DoesNotWarn", () => {
@@ -1674,10 +1568,7 @@ test("runDevSetupCli_DotnetRootWithRuntime_DoesNotWarn", () => {
     const code = runDevSetupCli(fake.env);
 
     // Assert
-    assert.deepEqual(
-        { code, stderr: fake.stderr.join("") },
-        { code: 0, stderr: "" },
-    );
+    assert.deepEqual({ code, stderr: fake.stderr.join("") }, { code: 0, stderr: "" });
 });
 
 test("runDevSetupCli_RestoreToolsFailure_ReturnsStatus", () => {
@@ -1691,9 +1582,7 @@ test("runDevSetupCli_RestoreToolsFailure_ReturnsStatus", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1719,9 +1608,7 @@ test("runDevSetupCli_HooksFailure_ReturnsStatus", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }
@@ -1747,9 +1634,7 @@ test("runDevSetupCli_NodeDependencyInstallFailure_ReturnsStatus", () => {
             if (args[0] === "--version") {
                 return {
                     status: 0,
-                    stdout: command.includes("node")
-                        ? "v26.0.0\n"
-                        : "10.0.100\n",
+                    stdout: command.includes("node") ? "v26.0.0\n" : "10.0.100\n",
                     stderr: "",
                 };
             }

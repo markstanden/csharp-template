@@ -83,10 +83,7 @@ test("setExitCode_Code_SetsProcessExitCode", () => {
     }
 });
 
-function withStubbedGetuid<T>(
-    stub: (() => number) | undefined,
-    action: () => T,
-): T {
+function withStubbedGetuid<T>(stub: (() => number) | undefined, action: () => T): T {
     const runtimeProcess = process as unknown as {
         getuid?: () => number;
     };

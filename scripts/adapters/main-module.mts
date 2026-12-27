@@ -9,10 +9,7 @@ import { pathToFileURL } from "node:url";
  * @param metaUrl The calling module's `import.meta.url`.
  * @returns True when the module is the entry point.
  */
-export function isMainModuleEntry(
-    entry: string | undefined,
-    metaUrl: string,
-): boolean {
+export function isMainModuleEntry(entry: string | undefined, metaUrl: string): boolean {
     if (!entry) {
         return false;
     }

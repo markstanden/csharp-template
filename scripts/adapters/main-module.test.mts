@@ -1,11 +1,5 @@
 import assert from "node:assert/strict";
-import {
-    mkdtempSync,
-    realpathSync,
-    rmSync,
-    symlinkSync,
-    writeFileSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -39,10 +33,7 @@ test("isMainModuleEntry_CurrentModule_ReturnsTrue", () => {
 
 test("isMainModuleEntry_AnotherModule_ReturnsFalse", () => {
     // Act
-    const isMain = isMainModuleEntry(
-        "/tmp/another-module.mts",
-        import.meta.url,
-    );
+    const isMain = isMainModuleEntry("/tmp/another-module.mts", import.meta.url);
 
     // Assert
     assert.equal(isMain, false);
@@ -50,10 +41,7 @@ test("isMainModuleEntry_AnotherModule_ReturnsFalse", () => {
 
 test("isMainModuleEntry_MissingEntry_ReturnsFalse", () => {
     // Act
-    const isMain = isMainModuleEntry(
-        "/definitely/missing/module.mts",
-        import.meta.url,
-    );
+    const isMain = isMainModuleEntry("/definitely/missing/module.mts", import.meta.url);
 
     // Assert
     assert.equal(isMain, false);

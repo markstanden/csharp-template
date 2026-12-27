@@ -9,10 +9,7 @@ import { parseEnvFile } from "./env-file.mts";
 /**
  * Whether two entry records are exactly equal.
  */
-function isSameEntries(
-    actual: Record<string, string>,
-    expected: Record<string, string>,
-): boolean {
+function isSameEntries(actual: Record<string, string>, expected: Record<string, string>): boolean {
     return isDeepStrictEqual(actual, expected);
 }
 
@@ -23,9 +20,7 @@ function isSameEntries(
 const envEntryArbitrary = fc.record({
     key: fc
         .array(
-            fc.constantFrom(
-                ..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_",
-            ),
+            fc.constantFrom(..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"),
             { minLength: 1, maxLength: 8 },
         )
         .map((characters) => characters.join("").replace(/^[0-9]/u, "a")),
@@ -52,12 +47,8 @@ const envCaseArbitrary = fc
         lineEnding: fc.constantFrom("\n", "\r\n"),
     })
     .map(({ entries, lineEnding }) => ({
-        text: `${entries
-            .map(({ key, value }) => `${key}=${value}`)
-            .join(lineEnding)}${lineEnding}`,
-        expected: Object.fromEntries(
-            entries.map(({ key, value }) => [key, value]),
-        ),
+        text: `${entries.map(({ key, value }) => `${key}=${value}`).join(lineEnding)}${lineEnding}`,
+        expected: Object.fromEntries(entries.map(({ key, value }) => [key, value])),
     }));
 
 /**
@@ -117,8 +108,7 @@ const MUTATIONS: MutationCase[] = [
         judge: () => isSameEntries(parseEnvFile(CANARY_TEXT), CANARY_ENTRIES),
     },
     {
-        because:
-            "a parser that drops an entry fails the entry-set equality clause",
+        because: "a parser that drops an entry fails the entry-set equality clause",
         expected: false,
         judge: () => isSameEntries(parseEnvFile(CANARY_TEXT), { ALPHA: "one" }),
     },
@@ -126,9 +116,9 @@ const MUTATIONS: MutationCase[] = [
 
 test("parseEnvFile_WhenTheImplementationIsMutated_IsFalsified", () => {
     // Act
-    const failed = MUTATIONS.filter(
-        ({ expected, judge }) => judge() !== expected,
-    ).map(({ because }) => because);
+    const failed = MUTATIONS.filter(({ expected, judge }) => judge() !== expected).map(
+        ({ because }) => because,
+    );
 
     // Assert
     assert.deepEqual(failed, []);

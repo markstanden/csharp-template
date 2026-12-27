@@ -41,15 +41,13 @@ const markedSegmentArbitrary = fc.oneof(
  * The documented marked-text domain: ordinary lines interleaved with complete
  * balanced template-only blocks, paired with the ordinary lines they preserve.
  */
-const markedTextArbitrary = fc
-    .array(markedSegmentArbitrary, { maxLength: 6 })
-    .map((segments) => ({
-        text: segments.map((segment) => segment.text).join("\n"),
-        expected: segments
-            .filter((segment) => segment.kept)
-            .map((segment) => segment.text)
-            .join("\n"),
-    }));
+const markedTextArbitrary = fc.array(markedSegmentArbitrary, { maxLength: 6 }).map((segments) => ({
+    text: segments.map((segment) => segment.text).join("\n"),
+    expected: segments
+        .filter((segment) => segment.kept)
+        .map((segment) => segment.text)
+        .join("\n"),
+}));
 
 /**
  * Whether stripping the generated text removes the blocks and keeps every
@@ -116,32 +114,28 @@ const CANARY: MarkedCase = {
 
 const MUTATIONS: MutationCase[] = [
     {
-        because:
-            "control: the real strip removes blocks and keeps ordinary lines",
+        because: "control: the real strip removes blocks and keeps ordinary lines",
         expected: true,
         judge: () => isStrippedToExpected(CANARY),
     },
     {
-        because:
-            "the unstripped text still has markers, so the equality clause must reject it",
+        because: "the unstripped text still has markers, so the equality clause must reject it",
         expected: false,
         judge: () => CANARY.text === CANARY.expected,
     },
     {
-        because:
-            "a stripper that drops an ordinary line must fail the equality clause",
+        because: "a stripper that drops an ordinary line must fail the equality clause",
         expected: false,
         judge: () =>
-            stripTemplateOnlyBlocks(CANARY.text).replace("before\n", "") ===
-            CANARY.expected,
+            stripTemplateOnlyBlocks(CANARY.text).replace("before\n", "") === CANARY.expected,
     },
 ];
 
 test("stripTemplateOnlyBlocks_WhenTheImplementationIsMutated_IsFalsified", () => {
     // Act
-    const failed = MUTATIONS.filter(
-        ({ expected, judge }) => judge() !== expected,
-    ).map(({ because }) => because);
+    const failed = MUTATIONS.filter(({ expected, judge }) => judge() !== expected).map(
+        ({ because }) => because,
+    );
 
     // Assert
     assert.deepEqual(failed, []);

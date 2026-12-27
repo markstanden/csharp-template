@@ -1,11 +1,7 @@
 import type { CommandRunner } from "./command.mts";
 import { parseEnvFile } from "./env-file.mts";
 import { joinPath } from "./paths.mts";
-import {
-    collectTreeEntries,
-    type DirectoryEntry,
-    type TreeEntry,
-} from "./tree.mts";
+import { collectTreeEntries, type DirectoryEntry, type TreeEntry } from "./tree.mts";
 
 /** The canonical template placeholder. */
 export const PLACEHOLDER = "__dotnet_template__";
@@ -98,9 +94,7 @@ export function parseDevSetupArgs(args: readonly string[]): DevSetupArgs {
             message: "Usage: ./scripts/dev-setup.sh [project-name]",
         };
     }
-    return args.length === 1
-        ? { kind: "run", projectName: args[0] }
-        : { kind: "run" };
+    return args.length === 1 ? { kind: "run", projectName: args[0] } : { kind: "run" };
 }
 
 /**
@@ -203,22 +197,15 @@ function placeholderRemains(environment: DevSetupEnvironment): boolean {
         if (file.split("/").some((segment) => segment.includes(PLACEHOLDER))) {
             return true;
         }
-        const text = environment.fs.readTextIfText(
-            joinPath(environment.root, file),
-        );
+        const text = environment.fs.readTextIfText(joinPath(environment.root, file));
         return text?.includes(PLACEHOLDER) ?? false;
     });
 }
 
-function renamePath(
-    environment: DevSetupEnvironment,
-    relativePath: string,
-    name: string,
-): void {
+function renamePath(environment: DevSetupEnvironment, relativePath: string, name: string): void {
     const separator = relativePath.lastIndexOf("/");
     const directory = separator === -1 ? "" : relativePath.slice(0, separator);
-    const base =
-        separator === -1 ? relativePath : relativePath.slice(separator + 1);
+    const base = separator === -1 ? relativePath : relativePath.slice(separator + 1);
     const nextBase = base.replaceAll(PLACEHOLDER, name);
     if (nextBase === base) {
         return;
@@ -234,26 +221,18 @@ function pathDepth(path: string): number {
     return path.split("/").length;
 }
 
-function renameRepositoryPaths(
-    environment: DevSetupEnvironment,
-    name: string,
-): void {
+function renameRepositoryPaths(environment: DevSetupEnvironment, name: string): void {
     const initial = walkRepository(environment, RENAME_EXCLUDED_DIRS);
     for (const file of initial.files) {
         renamePath(environment, file, name);
     }
-    const directories = [...initial.dirs].sort(
-        (left, right) => pathDepth(right) - pathDepth(left),
-    );
+    const directories = [...initial.dirs].sort((left, right) => pathDepth(right) - pathDepth(left));
     for (const directory of directories) {
         renamePath(environment, directory, name);
     }
 }
 
-function replacePlaceholderInContents(
-    environment: DevSetupEnvironment,
-    name: string,
-): void {
+function replacePlaceholderInContents(environment: DevSetupEnvironment, name: string): void {
     const { files } = walkRepository(environment, RENAME_EXCLUDED_DIRS);
     for (const file of files) {
         if (file === SELF_PATH) {
@@ -264,9 +243,7 @@ function replacePlaceholderInContents(
         if (!text?.includes(PLACEHOLDER)) {
             continue;
         }
-        const updated = stripTemplateOnlyBlocks(
-            text.replaceAll(PLACEHOLDER, name),
-        );
+        const updated = stripTemplateOnlyBlocks(text.replaceAll(PLACEHOLDER, name));
         environment.fs.writeTextFile(absolute, updated);
     }
 }
@@ -289,16 +266,11 @@ function baseName(path: string): string {
 function selectStaleArtifactDirs(entries: readonly TreeEntry[]): string[] {
     const stale = entries
         .filter(
-            (entry) =>
-                entry.kind === "directory" &&
-                STALE_ARTIFACT_DIRS.has(baseName(entry.path)),
+            (entry) => entry.kind === "directory" && STALE_ARTIFACT_DIRS.has(baseName(entry.path)),
         )
         .map((entry) => entry.path);
     const pruned = stale.filter(
-        (path) =>
-            !stale.some(
-                (other) => other !== path && path.startsWith(`${other}/`),
-            ),
+        (path) => !stale.some((other) => other !== path && path.startsWith(`${other}/`)),
     );
     return pruned;
 }
@@ -321,10 +293,7 @@ function removeStaleArtifacts(environment: DevSetupEnvironment): void {
  * @param name The project name to substitute.
  * @returns Exit code 0 on success, or 1 on an invalid project name.
  */
-export function renameProject(
-    environment: DevSetupEnvironment,
-    name: string,
-): number {
+export function renameProject(environment: DevSetupEnvironment, name: string): number {
     const error = projectNameError(name);
     if (error !== null) {
         environment.stderr.write(`${error}\n`);
@@ -341,9 +310,7 @@ export function renameProject(
         );
         return 0;
     }
-    environment.stdout.write(
-        `\n==> Renaming placeholder '${PLACEHOLDER}' to '${name}'...\n`,
-    );
+    environment.stdout.write(`\n==> Renaming placeholder '${PLACEHOLDER}' to '${name}'...\n`);
     renameRepositoryPaths(environment, name);
     replacePlaceholderInContents(environment, name);
     removeReadmeTemplateSection(environment);
@@ -363,11 +330,9 @@ function installShellcheck(environment: DevSetupEnvironment): boolean {
     if (update.status !== 0) {
         return false;
     }
-    const install = environment.runner(
-        command,
-        [...aptPrefix, "install", "-y", "shellcheck"],
-        { stream: true },
-    );
+    const install = environment.runner(command, [...aptPrefix, "install", "-y", "shellcheck"], {
+        stream: true,
+    });
     return install.status === 0;
 }
 
@@ -436,9 +401,7 @@ function checkDotnet(environment: DevSetupEnvironment): number | null {
 function checkNode(environment: DevSetupEnvironment): number | null {
     const node = environment.findTool("node");
     if (node === null) {
-        environment.stderr.write(
-            "ERROR: Node 26+ is required for the script tooling.\n",
-        );
+        environment.stderr.write("ERROR: Node 26+ is required for the script tooling.\n");
         return 1;
     }
     const result = environment.runner(node, ["--version"], {
@@ -474,11 +437,7 @@ function warnStaleDotnetRoot(environment: DevSetupEnvironment): void {
     if (dotnetRoot === undefined || dotnetRoot === "") {
         return;
     }
-    if (
-        environment.fs.exists(
-            joinPath(dotnetRoot, "shared/Microsoft.NETCore.App"),
-        )
-    ) {
+    if (environment.fs.exists(joinPath(dotnetRoot, "shared/Microsoft.NETCore.App"))) {
         return;
     }
     environment.stderr.write(
@@ -523,9 +482,7 @@ function restoreTools(environment: DevSetupEnvironment): number {
 }
 
 function installNodeDependencies(environment: DevSetupEnvironment): number {
-    environment.stdout.write(
-        "\n==> Installing Node dev dependencies (npm ci)...\n",
-    );
+    environment.stdout.write("\n==> Installing Node dev dependencies (npm ci)...\n");
     return environment.runner("npm", ["ci", "--no-audit", "--no-fund"], {
         cwd: environment.root,
         env: environment.env,
@@ -547,15 +504,12 @@ function ensureExecutableBits(environment: DevSetupEnvironment): void {
 }
 
 function installHooks(environment: DevSetupEnvironment): number {
-    environment.stdout.write(
-        "\n==> Installing git hooks (core.hooksPath)...\n",
-    );
+    environment.stdout.write("\n==> Installing git hooks (core.hooksPath)...\n");
     const hooksPath = joinPath(environment.root, ".githooks");
-    const result = environment.runner(
-        "git",
-        ["config", "core.hooksPath", hooksPath],
-        { cwd: environment.root, env: environment.env },
-    );
+    const result = environment.runner("git", ["config", "core.hooksPath", hooksPath], {
+        cwd: environment.root,
+        env: environment.env,
+    });
     if (result.status !== 0) {
         return result.status;
     }
@@ -564,14 +518,10 @@ function installHooks(environment: DevSetupEnvironment): number {
 }
 
 function setupEnvFile(environment: DevSetupEnvironment): void {
-    environment.stdout.write(
-        "\n==> Setting up environment overrides (.env)...\n",
-    );
+    environment.stdout.write("\n==> Setting up environment overrides (.env)...\n");
     const envPath = joinPath(environment.root, ".env");
     if (environment.fs.exists(envPath)) {
-        environment.stdout.write(
-            "     .env already exists; leaving it untouched.\n",
-        );
+        environment.stdout.write("     .env already exists; leaving it untouched.\n");
     } else {
         const example = joinPath(environment.root, ".env.example");
         environment.fs.makeDirectory(environment.root);

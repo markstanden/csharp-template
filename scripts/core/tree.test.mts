@@ -1,16 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-    collectTreeEntries,
-    type DirectoryEntry,
-    type TreeEntry,
-} from "./tree.mts";
+import { collectTreeEntries, type DirectoryEntry, type TreeEntry } from "./tree.mts";
 
-function entry(
-    name: string,
-    kind: "file" | "directory" | "other",
-): DirectoryEntry {
+function entry(name: string, kind: "file" | "directory" | "other"): DirectoryEntry {
     return {
         name,
         isDirectory: () => kind === "directory",

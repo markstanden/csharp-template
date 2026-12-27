@@ -46,11 +46,9 @@ test("parseEnvFile_CommentsBlanksAndQuotes_AreNormalised", () => {
 
 test("parseEnvFile_ValueEndingInQuoteWithoutLeadingQuote_IsPreserved", () => {
     // Arrange
-    const text = [
-        'TRAILING_DOUBLE=value"',
-        "TRAILING_SINGLE=value'",
-        'STARTS_DOUBLE="value',
-    ].join("\n");
+    const text = ['TRAILING_DOUBLE=value"', "TRAILING_SINGLE=value'", 'STARTS_DOUBLE="value'].join(
+        "\n",
+    );
 
     // Act
     const parsed = parseEnvFile(text);

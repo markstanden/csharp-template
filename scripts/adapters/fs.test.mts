@@ -39,10 +39,7 @@ test("fileExists_ExistingAndMissingPaths_ReportsPresence", () => {
 
         // Act & Assert
         assert.deepEqual(
-            [
-                fileExists(join(root, "present.txt")),
-                fileExists(join(root, "missing.txt")),
-            ],
+            [fileExists(join(root, "present.txt")), fileExists(join(root, "missing.txt"))],
             [true, false],
         );
     } finally {
@@ -60,10 +57,7 @@ test("readTextIfText_TextAndBinaryFiles_ReturnsTextOrNull", () => {
 
         // Act & Assert
         assert.deepEqual(
-            [
-                readTextIfText(join(root, "text.txt")),
-                readTextIfText(join(root, "binary.bin")),
-            ],
+            [readTextIfText(join(root, "text.txt")), readTextIfText(join(root, "binary.bin"))],
             ["hello", null],
         );
     } finally {
@@ -120,14 +114,8 @@ test("listDirectory_FileAndSubdirectory_ReturnsEntries", () => {
         // Assert
         assert.deepEqual(
             entries
-                .map((entry) => [
-                    entry.name,
-                    entry.isDirectory(),
-                    entry.isFile(),
-                ])
-                .sort(([left], [right]) =>
-                    String(left).localeCompare(String(right)),
-                ),
+                .map((entry) => [entry.name, entry.isDirectory(), entry.isFile()])
+                .sort(([left], [right]) => String(left).localeCompare(String(right))),
             [
                 ["a.txt", false, true],
                 ["sub", true, false],
@@ -187,10 +175,7 @@ test("renamePath_SourceFile_MovesToDestination", () => {
         renamePath(source, destination);
 
         // Assert
-        assert.deepEqual(
-            [existsSync(source), readFileSync(destination, "utf8")],
-            [false, "moved"],
-        );
+        assert.deepEqual([existsSync(source), readFileSync(destination, "utf8")], [false, "moved"]);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

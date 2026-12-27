@@ -49,12 +49,8 @@ function relativePath(directory: string, name: string): string {
  * @param directory The current repo-relative directory, or empty at the root.
  * @returns The entries in depth-first order, with directories before contents.
  */
-function walkDirectory(
-    options: CollectTreeEntriesOptions,
-    directory: string,
-): TreeEntry[] {
-    const absolute =
-        directory === "" ? options.root : joinPath(options.root, directory);
+function walkDirectory(options: CollectTreeEntriesOptions, directory: string): TreeEntry[] {
+    const absolute = directory === "" ? options.root : joinPath(options.root, directory);
     const collected: TreeEntry[] = [];
     for (const entry of options.listDirectory(absolute)) {
         if (options.excluded.has(entry.name)) {
@@ -62,10 +58,7 @@ function walkDirectory(
         }
         const path = relativePath(directory, entry.name);
         if (entry.isDirectory()) {
-            collected.push(
-                { path, kind: "directory" },
-                ...walkDirectory(options, path),
-            );
+            collected.push({ path, kind: "directory" }, ...walkDirectory(options, path));
             continue;
         }
         if (entry.isFile()) {
@@ -81,8 +74,6 @@ function walkDirectory(
  * @param options The root, directory lister and excluded directory names.
  * @returns The entries in depth-first order, with directories before contents.
  */
-export function collectTreeEntries(
-    options: CollectTreeEntriesOptions,
-): TreeEntry[] {
+export function collectTreeEntries(options: CollectTreeEntriesOptions): TreeEntry[] {
     return walkDirectory(options, "");
 }

@@ -20,21 +20,11 @@ export interface DotnetFormatEnvironment {
     readonly stderr: { write: (chunk: string) => void };
 }
 
-function runFormat(
-    environment: DotnetFormatEnvironment,
-    verifyFlag: readonly string[],
-): number {
+function runFormat(environment: DotnetFormatEnvironment, verifyFlag: readonly string[]): number {
     environment.stdout.write("Formatting whitespace...\n");
     const whitespace = environment.runner(
         "dotnet",
-        [
-            "format",
-            environment.solution,
-            "whitespace",
-            ...verifyFlag,
-            "--verbosity",
-            "normal",
-        ],
+        ["format", environment.solution, "whitespace", ...verifyFlag, "--verbosity", "normal"],
         { cwd: environment.root, env: environment.env, stream: true },
     );
     if (whitespace.status !== 0) {
@@ -77,9 +67,7 @@ export function runDotnetFormatCli(
         return 0;
     }
     if (envOrDefault(environment.env, "FORMAT_APPLY", "0") === "1") {
-        environment.stdout.write(
-            "Applying dotnet format (whitespace + analyzers)...\n",
-        );
+        environment.stdout.write("Applying dotnet format (whitespace + analyzers)...\n");
         const status = runFormat(environment, []);
         if (status === 0) {
             environment.stdout.write("Format applied.\n");
@@ -93,9 +81,7 @@ export function runDotnetFormatCli(
     if (status !== 0) {
         return status;
     }
-    environment.stdout.write(
-        "Verifying code style via build (EditorConfig errors)...\n",
-    );
+    environment.stdout.write("Verifying code style via build (EditorConfig errors)...\n");
     const build = environment.runner(
         "dotnet",
         ["build", environment.solution, "--no-restore", "--verbosity", "quiet"],

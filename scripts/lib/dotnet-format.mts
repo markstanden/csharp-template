@@ -22,9 +22,7 @@ import { joinPath } from "../core/paths.mts";
 function createEnvironment(metaUrl: string): DotnetFormatEnvironment {
     const root = repoRootFromModule(metaUrl);
     const envPath = joinPath(root, ".env");
-    const fileEnv = fileExists(envPath)
-        ? parseEnvFile(readTextFile(envPath))
-        : {};
+    const fileEnv = fileExists(envPath) ? parseEnvFile(readTextFile(envPath)) : {};
     return {
         root,
         solution: SOLUTION_NAME,
@@ -36,7 +34,5 @@ function createEnvironment(metaUrl: string): DotnetFormatEnvironment {
 }
 
 if (isMainModuleEntry(entryPath(), import.meta.url)) {
-    setExitCode(
-        runDotnetFormatCli(createEnvironment(import.meta.url), entryArgs()),
-    );
+    setExitCode(runDotnetFormatCli(createEnvironment(import.meta.url), entryArgs()));
 }

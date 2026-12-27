@@ -40,10 +40,7 @@ test("findExecutable_EmptyPathEntries_AreSkipped", () => {
     });
 
     // Assert
-    assert.deepEqual(
-        { found, seen },
-        { found: null, seen: ["/first/tool", "/second/tool"] },
-    );
+    assert.deepEqual({ found, seen }, { found: null, seen: ["/first/tool", "/second/tool"] });
 });
 
 test("findExecutable_TrailingSlashEntry_ReturnsJoinedCandidate", () => {
@@ -57,8 +54,5 @@ test("findExecutable_TrailingSlashEntry_ReturnsJoinedCandidate", () => {
     });
 
     // Assert
-    assert.deepEqual(
-        { found, seen },
-        { found: "/first/tool", seen: ["/first/tool"] },
-    );
+    assert.deepEqual({ found, seen }, { found: "/first/tool", seen: ["/first/tool"] });
 });

@@ -51,8 +51,7 @@ function createEnvironment(metaUrl: string): DevSetupEnvironment {
         root,
         env,
         runner: createCommandRunner(),
-        findTool: (name) =>
-            findExecutable(name, env.PATH ?? "", isExecutableFile),
+        findTool: (name) => findExecutable(name, env.PATH ?? "", isExecutableFile),
         isRoot: isRootUser(),
         fs,
         stdout: { write: writeStdout },
@@ -61,7 +60,5 @@ function createEnvironment(metaUrl: string): DevSetupEnvironment {
 }
 
 if (isMainModuleEntry(entryPath(), import.meta.url)) {
-    setExitCode(
-        runDevSetupCli(createEnvironment(import.meta.url), entryArgs()),
-    );
+    setExitCode(runDevSetupCli(createEnvironment(import.meta.url), entryArgs()));
 }

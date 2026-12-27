@@ -35,9 +35,7 @@ function baseName(path: string): string {
 }
 
 function isArtifactDirectory(entry: TreeEntry): boolean {
-    return (
-        entry.kind === "directory" && ARTIFACT_DIRS.has(baseName(entry.path))
-    );
+    return entry.kind === "directory" && ARTIFACT_DIRS.has(baseName(entry.path));
 }
 
 function isArtifactFile(entry: TreeEntry): boolean {
@@ -63,10 +61,7 @@ export function selectCleanTargets(entries: readonly TreeEntry[]): string[] {
         .filter((entry) => isArtifactDirectory(entry) || isArtifactFile(entry))
         .map((entry) => entry.path);
     const pruned = selected.filter(
-        (path) =>
-            !selected.some(
-                (other) => other !== path && path.startsWith(`${other}/`),
-            ),
+        (path) => !selected.some((other) => other !== path && path.startsWith(`${other}/`)),
     );
     return pruned.sort((left, right) => left.localeCompare(right));
 }
@@ -104,10 +99,7 @@ function reportTarget(environment: CleanEnvironment, target: string): void {
  * @param args Optional flags (`--help`, `--dry-run`).
  * @returns Exit code 0 on success, 1 on a usage or repository error.
  */
-export function runCleanCli(
-    environment: CleanEnvironment,
-    args: readonly string[] = [],
-): number {
+export function runCleanCli(environment: CleanEnvironment, args: readonly string[] = []): number {
     const parsed = parseCleanArgs(args);
     if (parsed.kind === "help") {
         environment.stdout.write("Usage: ./scripts/clean.sh [--dry-run]\n");
@@ -133,9 +125,7 @@ export function runCleanCli(
         for (const target of targets) {
             environment.stdout.write(`would remove ${target}\n`);
         }
-        environment.stdout.write(
-            "==> Dry run complete; nothing was removed.\n",
-        );
+        environment.stdout.write("==> Dry run complete; nothing was removed.\n");
         return 0;
     }
     for (const target of targets) {

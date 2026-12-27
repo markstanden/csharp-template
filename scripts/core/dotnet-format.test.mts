@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type {
-    CommandOptions,
-    CommandResult,
-    CommandRunner,
-} from "./command.mts";
+import type { CommandOptions, CommandResult, CommandRunner } from "./command.mts";
 import {
     runDotnetFormatCli,
     SOLUTION_NAME,
@@ -176,15 +172,7 @@ test("runDotnetFormatCli_Apply_RunsFormatWithoutVerifyFlags", () => {
             code: 0,
             commands: [
                 ["format", "App.slnx", "whitespace", "--verbosity", "normal"],
-                [
-                    "format",
-                    "App.slnx",
-                    "analyzers",
-                    "--severity",
-                    "warn",
-                    "--verbosity",
-                    "normal",
-                ],
+                ["format", "App.slnx", "analyzers", "--severity", "warn", "--verbosity", "normal"],
             ],
             stdout: [
                 "Applying dotnet format (whitespace + analyzers)...\n",

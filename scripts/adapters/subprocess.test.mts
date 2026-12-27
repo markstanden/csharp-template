@@ -10,10 +10,7 @@ test("createCommandRunner_SuccessfulCommand_CapturesOutput", () => {
     const runner = createCommandRunner();
 
     // Act
-    const result = runner(process.execPath, [
-        "-e",
-        "process.stdout.write('ok')",
-    ]);
+    const result = runner(process.execPath, ["-e", "process.stdout.write('ok')"]);
 
     // Assert
     assert.deepEqual(
@@ -47,11 +44,7 @@ test("createCommandRunner_MissingCommand_ReportsFailure", () => {
     const result = runner("defined-runner-command-that-does-not-exist", []);
 
     // Assert
-    assert.equal(
-        result.status === 1 && result.stderr.length > 0,
-        true,
-        result.stderr,
-    );
+    assert.equal(result.status === 1 && result.stderr.length > 0, true, result.stderr);
 });
 
 // Why use process-spawn here: createCommandRunner captures child stderr; the test uses the current Node binary with no shell.
@@ -60,10 +53,7 @@ test("createCommandRunner_StderrOutput_CapturesStderr", () => {
     const runner = createCommandRunner();
 
     // Act
-    const result = runner(process.execPath, [
-        "-e",
-        "process.stderr.write('warn')",
-    ]);
+    const result = runner(process.execPath, ["-e", "process.stderr.write('warn')"]);
 
     // Assert
     assert.deepEqual(
@@ -108,11 +98,9 @@ test("createCommandRunner_StreamedCommand_InheritsStdioWithoutCapturing", () => 
     ].join("\n");
 
     // Act
-    const outer = spawnSync(
-        process.execPath,
-        ["--input-type=module", "--eval", helper],
-        { encoding: "utf8" },
-    );
+    const outer = spawnSync(process.execPath, ["--input-type=module", "--eval", helper], {
+        encoding: "utf8",
+    });
 
     // Assert
     assert.deepEqual(

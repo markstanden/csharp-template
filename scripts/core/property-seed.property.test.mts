@@ -26,9 +26,7 @@ function isMalformedOverrideRejected(seedText: string): boolean {
     } catch (error) {
         return (
             error instanceof Error &&
-            error.message.includes(
-                "PROPERTY_SEED must be a non-negative integer",
-            )
+            error.message.includes("PROPERTY_SEED must be a non-negative integer")
         );
     }
 }
@@ -70,9 +68,7 @@ const malformedOverrideArbitrary = fc.oneof(
         "١٢",
         "１",
     ),
-    fc
-        .string({ unit: "grapheme" })
-        .map((text) => (/^\d+$/u.test(text) ? `${text}x` : text)),
+    fc.string({ unit: "grapheme" }).map((text) => (/^\d+$/u.test(text) ? `${text}x` : text)),
 );
 
 /**
@@ -129,11 +125,7 @@ test("overrideSeedArbitrary_reachesZeroAndPositiveSeeds", () => {
         true,
         "a positive override is reached",
     );
-    assert.equal(
-        samples.includes(String(MAX_OVERRIDE_SEED)),
-        true,
-        "the sampling cap is reached",
-    );
+    assert.equal(samples.includes(String(MAX_OVERRIDE_SEED)), true, "the sampling cap is reached");
 });
 
 /** Whether any code point in the text sits outside ASCII. */
@@ -150,56 +142,16 @@ test("malformedOverrideArbitrary_reachesEmptyAndIllegalShapes", () => {
 
     // Assert
     assert.equal(samples.includes(""), true, "the empty override is reached");
-    assert.equal(
-        samples.includes(" "),
-        true,
-        "the whitespace-only override is reached",
-    );
-    assert.equal(
-        samples.includes("-1"),
-        true,
-        "the negative override is reached",
-    );
-    assert.equal(
-        samples.includes("1.5"),
-        true,
-        "the decimal override is reached",
-    );
-    assert.equal(
-        samples.includes("abc42"),
-        true,
-        "the leading-text override is reached",
-    );
-    assert.equal(
-        samples.includes("42abc"),
-        true,
-        "the trailing-text override is reached",
-    );
-    assert.equal(
-        samples.includes("42 "),
-        true,
-        "the trailing-space override is reached",
-    );
-    assert.equal(
-        samples.includes("1e5"),
-        true,
-        "the numeric-looking text override is reached",
-    );
-    assert.equal(
-        samples.includes("0x10"),
-        true,
-        "the hexadecimal-looking override is reached",
-    );
-    assert.equal(
-        samples.includes("١٢"),
-        true,
-        "the non-ASCII digit override is reached",
-    );
-    assert.equal(
-        samples.some(hasNonAscii),
-        true,
-        "a non-ASCII override is reached",
-    );
+    assert.equal(samples.includes(" "), true, "the whitespace-only override is reached");
+    assert.equal(samples.includes("-1"), true, "the negative override is reached");
+    assert.equal(samples.includes("1.5"), true, "the decimal override is reached");
+    assert.equal(samples.includes("abc42"), true, "the leading-text override is reached");
+    assert.equal(samples.includes("42abc"), true, "the trailing-text override is reached");
+    assert.equal(samples.includes("42 "), true, "the trailing-space override is reached");
+    assert.equal(samples.includes("1e5"), true, "the numeric-looking text override is reached");
+    assert.equal(samples.includes("0x10"), true, "the hexadecimal-looking override is reached");
+    assert.equal(samples.includes("١٢"), true, "the non-ASCII digit override is reached");
+    assert.equal(samples.some(hasNonAscii), true, "a non-ASCII override is reached");
 });
 
 /** One row of the canary matrix: a judgement and the verdict it must return. */
@@ -245,9 +197,9 @@ const MUTATIONS: MutationCase[] = [
 
 test("resolveSeed_WhenTheImplementationIsMutated_IsFalsified", () => {
     // Act
-    const failed = MUTATIONS.filter(
-        ({ expected, judge }) => judge() !== expected,
-    ).map(({ because }) => because);
+    const failed = MUTATIONS.filter(({ expected, judge }) => judge() !== expected).map(
+        ({ because }) => because,
+    );
 
     // Assert
     assert.deepEqual(failed, []);

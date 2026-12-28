@@ -206,3 +206,5 @@ public sealed record MutationCase(string Because, bool Expected, Func<bool> Judg
     /// <summary>Returns the reason so the runner names the failing case.</summary>
     public override string ToString() => Because;
 }
+
+#pragma warning restore xUnit1044
